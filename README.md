@@ -1,11 +1,11 @@
 # MD Finance — personal finance workspace
 
-A responsive INR-first finance app with password accounts and private per-user cloud workspaces. The app fails closed: until Supabase is configured, it does not show or save financial data. It includes monthly and yearly spending reports, transaction history by selected month, a numeric amount keypad, a graphite palette with yellow, coral, purple, lime, and cyan accents, a floating four-item bottom dock (Home, Transactions, Add expense, Settings), and installation as a Progressive Web App (PWA) on Android and iOS. Home contains Overview, Reports, Budgets, and Goals sections. No Node/npm asset build is required.
+A responsive INR-first finance app with password accounts and private per-user cloud workspaces. The app fails closed: until Supabase is configured, it does not show or save financial data. It includes monthly and yearly spending reports, transaction history by selected month, a numeric amount keypad, a translucent glass theme with muted slate accents, a floating four-item bottom dock (Home, Transactions, Add expense, Settings), and installation as a Progressive Web App (PWA) on Android and iOS. Home contains Overview, Reports, Budgets, and Goals sections. No Node/npm asset build is required.
 
 ## Files
 - `site/`: public deployable website (HTML, CSS, vanilla JavaScript).
 - `site/manifest.webmanifest` and app icons: install metadata and icons for Android and iOS home screens.
-- `site/palette.css`: graphite surfaces with yellow, coral, purple, lime, and cyan accents, plus dock navigation and amount keypad styling.
+- `site/palette.css`: translucent graphite glass theme with muted slate accents, plus dock navigation and amount keypad styling.
 - `site/SUPABASE-RESEND-SETUP.md`: steps to configure Resend as Supabase Auth's SMTP sender.
 - `schema.sql`: PostgreSQL workspace schema and per-user row-level security policies.
 - `PRIVATE-import.json`: private personal financial data. It is excluded from Git and is not part of the public site allowlist. Keep your own copies protected.

@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const cfg=window.FINFLOW_CONFIG||{}, cloud=Boolean(cfg.supabaseUrl&&cfg.supabaseKey);
 const categories=['Food & beverages','Cigarettes','Travel & petrol','Groceries','College & education','Rent & electricity','Shopping','Electronics','Entertainment','Subscriptions','Healthcare','Other'];
 const methods=['UPI','Cash','Card','Bank transfer'];
-const colors=['#ffd84d','#ff9168','#bd91f4','#b1e95a','#72d2ec','#729ee8','#f2a8d9'];
+const colors=['#a9bec6','#c0b6c9','#a9bba9','#c8b8a4','#8fa9b7','#bfa09c','#9ea9a4'];
 const titles={home:'Home',transactions:'Transactions',settings:'Settings'};
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(n);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
