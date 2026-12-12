@@ -12,7 +12,7 @@ if ($outputFullPath -ne $expectedOutput) {
     throw 'OutputDirectory must be the repository dist directory.'
 }
 
-$publicFiles = @('index.html', 'style.css', 'app.js', 'config.js', '_headers', '_routes.json', '404.html')
+$publicFiles = @('index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', '_headers', '_routes.json', '404.html')
 foreach ($file in $publicFiles) {
     $source = Join-Path $siteRoot $file
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {

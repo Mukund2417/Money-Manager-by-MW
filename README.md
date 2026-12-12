@@ -1,9 +1,11 @@
 # MD Finance — personal finance workspace
 
-A responsive INR-first finance app with password accounts and private per-user cloud workspaces. The app fails closed: until Supabase is configured, it does not show or save financial data. No Node/npm asset build is required.
+A responsive INR-first finance app with password accounts and private per-user cloud workspaces. The app fails closed: until Supabase is configured, it does not show or save financial data. It is installable as a Progressive Web App (PWA) on Android and iOS. No Node/npm asset build is required.
 
 ## Files
 - `site/`: public deployable website (HTML, CSS, vanilla JavaScript).
+- `site/manifest.webmanifest` and app icons: install metadata and icons for Android and iOS home screens.
+- `site/SUPABASE-RESEND-SETUP.md`: steps to configure Resend as Supabase Auth's SMTP sender.
 - `schema.sql`: PostgreSQL workspace schema and per-user row-level security policies.
 - `PRIVATE-import.json`: private personal financial data. It is excluded from Git and is not part of the public site allowlist. Keep your own copies protected.
 - `scripts/build-public.ps1`: creates `dist/` from an explicit list of public site files.
@@ -34,6 +36,14 @@ Open Wrangler's local URL, create an account, verify the email if requested, and
 5. In Supabase Authentication, enable Email/password sign-in and keep user sign-ups enabled for multi-user access. In URL Configuration, add `http://127.0.0.1:8788/**` and `https://md-finance.pages.dev/**` to allowed redirects; set the Site URL to `https://md-finance.pages.dev`. Email confirmation/reset delivery depends on Supabase email configuration and quotas; custom SMTP may be necessary.
 6. Open your site, create your account, verify your email, and sign in. Go to Settings → Import JSON backup, select `PRIVATE-import.json` and confirm. This writes your records to your own database row. The import replaces any current records. Keep the file private. Sign out on shared devices.
 7. Verify that after signing out the ledger cannot be viewed; sign back in and check your records. Test using a second test account to confirm it cannot see the first account's workspace. Test password reset and persistence on two devices. Do not treat this as a security audit.
+
+## Auth email delivery with Resend
+
+Supabase's built-in Auth email sender is intended for development and currently limits the whole project to 2 emails per hour. Configure a provider such as Resend under Supabase **Authentication → SMTP Settings** to send confirmation and password-reset emails to users. The Resend API key belongs only in Supabase's SMTP password field; never put it in frontend files, GitHub, or this repository. A production sender generally needs a domain whose DNS you control and have verified with Resend. Follow [`site/SUPABASE-RESEND-SETUP.md`](site/SUPABASE-RESEND-SETUP.md); after configuring SMTP, tune **Authentication → Rate Limits** while accounting for Resend's own limits.
+
+## Install on Android or iPhone
+
+The production site is served over HTTPS and includes a PWA manifest and app icons. On Android, open `https://md-finance.pages.dev` in Chrome and choose **Install app** from the browser menu (or the install prompt if shown). On iPhone/iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. The PWA uses no service worker or offline data cache, so private finance records are not stored by an app-managed cache for offline use.
 
 ## Automatic deployment (CI/CD)
 
