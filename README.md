@@ -12,7 +12,7 @@ MD Finance is a personal finance web app for recording transactions and reviewin
 - Create an account and sign in with Supabase Auth.
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Export or import a JSON workspace backup.
-- Use a floating bottom navigation bar and a muted glass interface.
+- Use a floating bottom navigation bar and a translucent glass interface in deep green, pale sage, and muted teal.
 - Apply request throttling through a Cloudflare Durable Object rate limiter.
 
 ## Technology

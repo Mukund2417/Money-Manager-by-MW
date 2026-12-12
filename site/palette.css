@@ -866,3 +866,177 @@ html[data-theme=light] #editor {
   color: var(--cyan);
   background: rgba(169, 196, 206, .1);
 }
+
+/* Green glass palette: deep forest, pale sage, and muted teal. */
+:root,
+html[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0f1f16;
+  --card: rgba(234, 243, 231, .065);
+  --text: #eaf3e7;
+  --muted: rgba(234, 243, 231, .68);
+  --line: rgba(234, 243, 231, .14);
+  --accent: #3b8f7b;
+  --accentbg: rgba(59, 143, 123, .16);
+  --red: #a8c9bb;
+  --sidebar: #0b1911;
+  --shadow: 0 18px 48px rgba(3, 12, 7, .32);
+  --cyan: #8fc4b3;
+  --lavender: #a8c9bb;
+  --cream: #eaf3e7;
+}
+
+html[data-theme=light] {
+  color-scheme: light;
+  --bg: #eaf3e7;
+  --card: rgba(255, 255, 255, .48);
+  --text: #0f1f16;
+  --muted: rgba(15, 31, 22, .68);
+  --line: rgba(15, 31, 22, .14);
+  --accent: #3b8f7b;
+  --accentbg: rgba(59, 143, 123, .12);
+  --red: #3b8f7b;
+  --sidebar: #0f1f16;
+  --shadow: 0 16px 42px rgba(15, 31, 22, .12);
+  --cyan: #3b8f7b;
+  --lavender: #6da596;
+  --cream: #0f1f16;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(59, 143, 123, .16), transparent 38rem),
+    radial-gradient(ellipse at 100% 18%, rgba(234, 243, 231, .055), transparent 34rem),
+    var(--bg);
+}
+
+html[data-theme=light] body {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(59, 143, 123, .12), transparent 38rem),
+    radial-gradient(ellipse at 100% 18%, rgba(15, 31, 22, .035), transparent 34rem),
+    var(--bg);
+}
+
+.card,
+.notice,
+.accountactions,
+.home-tabs,
+.transaction-types,
+.amount-entry {
+  background: linear-gradient(145deg, rgba(234, 243, 231, .09), rgba(234, 243, 231, .025));
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 rgba(234, 243, 231, .09), var(--shadow);
+}
+
+html[data-theme=light] .card,
+html[data-theme=light] .notice,
+html[data-theme=light] .accountactions,
+html[data-theme=light] .home-tabs,
+html[data-theme=light] .transaction-types,
+html[data-theme=light] .amount-entry {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .76), rgba(234, 243, 231, .42));
+  border-color: var(--line);
+}
+
+.cards > .card:nth-child(n) {
+  color: var(--text);
+  background: linear-gradient(145deg, rgba(59, 143, 123, .14), rgba(234, 243, 231, .035));
+  border-color: var(--line);
+}
+
+html[data-theme=light] .cards > .card:nth-child(n) {
+  color: var(--text);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .72), rgba(59, 143, 123, .07));
+  border-color: var(--line);
+}
+
+.hero {
+  color: var(--text);
+  background: linear-gradient(145deg, rgba(59, 143, 123, .22), rgba(234, 243, 231, .045));
+  border-color: rgba(59, 143, 123, .32);
+}
+
+button.primary,
+button.primary:hover,
+.home-tabs button.active,
+.transaction-types button.selected {
+  color: #eaf3e7;
+  background: linear-gradient(145deg, rgba(59, 143, 123, .68), rgba(38, 105, 88, .58));
+  border-color: rgba(143, 196, 179, .4);
+  box-shadow: inset 0 1px 0 rgba(234, 243, 231, .2), 0 7px 20px rgba(3, 12, 7, .18);
+}
+
+html[data-theme=light] button.primary,
+html[data-theme=light] button.primary:hover,
+html[data-theme=light] .home-tabs button.active,
+html[data-theme=light] .transaction-types button.selected {
+  color: #eaf3e7;
+  background: linear-gradient(145deg, #3b8f7b, #2c7564);
+}
+
+.logo {
+  color: #eaf3e7;
+  background: linear-gradient(145deg, #3b8f7b, #286d5b);
+  box-shadow: inset 0 1px 0 rgba(234, 243, 231, .24), 0 5px 16px rgba(3, 12, 7, .2);
+}
+
+.positive,
+.negative { color: var(--cyan) !important; }
+
+.bar span,
+.bar.over span {
+  background: linear-gradient(90deg, #3b8f7b, #8fc4b3);
+}
+
+.tag {
+  color: var(--cyan);
+  background: rgba(59, 143, 123, .14);
+}
+
+aside.appdock,
+html[data-theme=light] aside.appdock {
+  background: rgba(15, 31, 22, .76);
+  border-color: rgba(234, 243, 231, .18);
+  box-shadow: inset 0 1px 0 rgba(234, 243, 231, .11), 0 18px 48px rgba(3, 12, 7, .32);
+}
+
+#nav button.active {
+  color: #eaf3e7;
+  background: linear-gradient(145deg, rgba(59, 143, 123, .54), rgba(38, 105, 88, .4));
+  border-color: rgba(143, 196, 179, .3);
+  box-shadow: inset 0 1px 0 rgba(234, 243, 231, .15), 0 5px 18px rgba(3, 12, 7, .16);
+}
+
+#nav button.active small,
+#nav button.add-nav small { color: #eaf3e7; }
+
+#nav button.add-nav .navicon {
+  color: #eaf3e7;
+  background: linear-gradient(145deg, #3b8f7b, #286d5b);
+  box-shadow: inset 0 1px 0 rgba(234, 243, 231, .22), 0 5px 14px rgba(3, 12, 7, .18);
+}
+
+#editor {
+  background: rgba(15, 31, 22, .92);
+  border-color: rgba(234, 243, 231, .2);
+}
+
+html[data-theme=light] #editor {
+  background: rgba(234, 243, 231, .96);
+}
+
+.amount-entry {
+  color: var(--muted);
+  background: linear-gradient(145deg, rgba(59, 143, 123, .14), rgba(234, 243, 231, .035));
+}
+
+.amount-keypad button:hover {
+  color: var(--text);
+  background: rgba(59, 143, 123, .22);
+  border-color: rgba(143, 196, 179, .28);
+}
+
+.transfer-note {
+  color: var(--cyan);
+  background: var(--accentbg);
+}
