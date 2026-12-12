@@ -1,0 +1,14 @@
+{
+  "name": "md-finance-ip-limiter",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "IP_RATE_LIMITER", "class_name": "IpRateLimiter" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["IpRateLimiter"] }
+  ]
+}

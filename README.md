@@ -15,11 +15,13 @@ Each person creates an account from the sign-in screen. Supabase Auth checks pas
 
 The app no longer displays an unauthenticated local workspace. If Supabase isn't configured, it shows a setup lock screen. Previously saved localStorage data is not deleted, but it remains hidden while locked. If you have records that exist only in the browser, tell me before proceeding so we can plan a safe migration.
 
-To preview after Supabase is configured, build and run the Pages project (which also runs the Function):
+To preview after Supabase is configured, start the rate-limiter Worker and Pages in separate terminals:
 
 ```powershell
+npx wrangler dev --config rate-limiter/wrangler.jsonc
+# In a second terminal:
 ./scripts/build-public.ps1
-npx wrangler pages dev dist
+npx wrangler pages dev dist --do IP_RATE_LIMITER=IpRateLimiter@md-finance-ip-limiter
 ```
 
 Open Wrangler's local URL, create an account, verify the email if requested, and sign in. Then import a private JSON backup from **Settings → Import JSON backup** if needed.
@@ -35,11 +37,11 @@ Open Wrangler's local URL, create an account, verify the email if requested, and
 
 ## Automatic deployment (CI/CD)
 
-The GitHub Actions workflow at `.github/workflows/deploy.yml` builds the allowlisted public site and deploys the Pages Function with Wrangler whenever you push to `main`, `master`, or `production`. You can also start it manually from the repository's **Actions** tab using **Deploy MD Finance to Cloudflare Pages → Run workflow**.
+The GitHub Actions workflow at `.github/workflows/deploy.yml` builds the allowlisted public site, deploys the IP rate-limiter Worker, and deploys the Pages Function with Wrangler whenever you push to `main`, `master`, or `production`. You can also start it manually from the repository's **Actions** tab using **Deploy MD Finance to Cloudflare Pages → Run workflow**.
 
 To activate it:
 1. Keep the connected GitHub repository private, and check that `PRIVATE-import.json` and `.dev.vars` are not tracked; `.gitignore` excludes both.
-2. In Cloudflare, create an API token with **Account → Cloudflare Pages → Edit** permission, and copy your Cloudflare Account ID.
+2. In Cloudflare, create an API token with **Account → Cloudflare Pages → Edit** and **Workers Scripts → Edit** permissions, and copy your Cloudflare Account ID. The first Worker deployment also requires permission to create a Worker.
 3. In GitHub, open the repository's **Settings → Secrets and variables → Actions** and add repository secrets named `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with those values.
 4. Push changes to one of the workflow branches. Open the GitHub **Actions** tab to watch the build and deployment. A successful run updates the `md-finance` Pages project.
 
@@ -62,7 +64,7 @@ Free tiers have quotas and may change; Supabase may pause inactive free projects
 
 ## Security and deployment status
 
-The app requires Supabase Auth and sends workspace operations to a same-origin Cloudflare Pages Function. The Function checks the access token against Supabase Auth, derives the user ID from that verified response, and forwards the user's JWT to PostgREST so database RLS remains in force. It never uses a service-role/secret key. Supabase access tokens are still managed by the browser SDK. Cloudflare rate limiting still needs to be configured and verified on the deployed project.
+The app requires Supabase Auth and sends workspace operations to a same-origin Cloudflare Pages Function. The Function checks the access token against Supabase Auth, derives the user ID from that verified response, and forwards the user's JWT to PostgREST so database RLS remains in force. It never uses a service-role/secret key. Supabase access tokens are still managed by the browser SDK. A Cloudflare Durable Object rate limiter tracks requests per hashed client IP across the Pages site and blocks an IP for 30 minutes after more than 30 requests in a rolling 10-second window. People sharing one public IP can be blocked together. Pages Functions run for static assets too so the site can return a block response across the site; those invocations count toward the Cloudflare Workers Free daily quota. Supabase Auth is a separate service origin and applies its own rate limits; this Pages IP block does not intercept direct requests to Supabase Auth.
 
 The SQL policies are designed to isolate each workspace by `auth.uid()`, but they have not been executed against a live Supabase project or tested using two non-privileged accounts. The Function has local mocked tests only. Do not consider the application production-ready until live RLS verification, account configuration, recovery testing, Cloudflare rate-limit configuration, and staging security checks are complete.
 
@@ -78,7 +80,7 @@ Get-ChildItem dist -File
 npx wrangler pages dev dist
 ```
 
-The build script copies only `index.html`, `404.html`, `style.css`, `app.js`, `config.js`, `_headers`, and `_routes.json` from `site/`. Pages Functions source stays in the repository's root `functions/` directory and is compiled server-side by Wrangler. Deploy from the repository root with `npx wrangler pages deploy dist --project-name md-finance --branch production`. Configure the Pages runtime variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, plus the matching public values in `site/config.js`. These are project URL/public key values, not private database credentials. For local Pages development, copy `.dev.vars.example` to `.dev.vars` and insert the same values; `.dev.vars` is ignored by Git. Configure Supabase Auth redirect URLs for `https://md-finance.pages.dev/**`. If using a custom Supabase domain, update `connect-src` in `site/_headers` before building.
+The build script copies only `index.html`, `404.html`, `style.css`, `app.js`, `config.js`, `_headers`, and `_routes.json` from `site/`. Pages Functions source stays in the repository's root `functions/` directory and is compiled server-side by Wrangler. Deploy the Durable Object Worker first with `npx wrangler deploy --config rate-limiter/wrangler.jsonc`, then deploy Pages from the repository root with `npx wrangler pages deploy dist --project-name md-finance --branch production`. The downloaded `wrangler.toml` contains the Pages project config and the Durable Object binding. Configure the Pages runtime variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, plus the matching public values in `site/config.js`. These are project URL/public key values, not private database credentials. For local Pages development, copy `.dev.vars.example` to `.dev.vars` and insert the same values; `.dev.vars` is ignored by Git. Configure Supabase Auth redirect URLs for `https://md-finance.pages.dev/**`. If using a custom Supabase domain, update `connect-src` in `site/_headers` before building.
 
 The Content Security Policy permits inline style attributes because the existing charts and progress bars set styles dynamically. Scripts are restricted to same-origin and jsDelivr for the Supabase client; the external client is currently loaded from a floating major-version URL and should be pinned or self-hosted before a high-assurance release.
 

@@ -6,7 +6,7 @@ Last checked: 2026-12-12. This records local evidence only. No production readin
 
 - Static assets are in `site/`; the public build copies seven explicitly named files into `dist/`.
 - `PRIVATE-import.json` is personal financial data. It is excluded by `.gitignore` and is outside the public build source directory. Git metadata and an origin remote exist; inspect staged files before each push.
-- Cloud mode uses Supabase Auth in the browser and a same-origin Pages Function for workspace operations. The Function verifies the token with Supabase Auth, derives the row owner from the verified user, then calls PostgREST using that user's JWT so RLS remains active. It uses no service-role/secret key. Cloudflare rate limiting, cross-account RLS verification, and staging remain unverified.
+- Cloud mode uses Supabase Auth in the browser and a same-origin Pages Function for workspace operations. The Function verifies the token with Supabase Auth, derives the row owner from the verified user, then calls PostgREST using that user's JWT so RLS remains active. It uses no service-role/secret key. A Durable Object-backed request limiter is deployed to block a hashed client IP for 30 minutes after more than 30 requests in a rolling 10-second window. The production homepage and protected API were smoke-checked, but the ban threshold/timing was not triggered live to avoid blocking the operator IP. Cross-account RLS verification and staging remain unverified.
 - The app no longer exposes an unauthenticated local workspace. Legacy localStorage finance data from earlier versions may remain unencrypted in the browser, but this version does not load or display it.
 - `site/_headers` defines static security headers. The deployed response included CSP and `X-Content-Type-Options: nosniff`. CSP currently allows the Supabase client from jsDelivr and inline style attributes used by chart/progress rendering. The CDN version is not pinned.
 
@@ -46,7 +46,7 @@ Last checked: 2026-12-12. This records local evidence only. No production readin
 | SEC-24 | NOT APPLICABLE / NOT VERIFIED | Current browser SDK bearer-token flow has no application cookie session; CSRF defenses were not tested against Supabase. |
 | SEC-25 | PARTIAL | No CORS allowlist is emitted and Bearer authorization triggers cross-origin preflight; deployed origin behavior was not verified. |
 | SEC-26–27 | PASS (unit test) | Function rejects unsupported methods/media types, invalid workspace schema, and oversized request bodies. |
-| SEC-28 | BLOCKED | Cloudflare rate limiting is not configured or measured. |
+| SEC-28 | PARTIAL | Pages middleware and a Durable Object rate limiter are deployed; production homepage/API responses are healthy, but the 30-minute ban was not triggered in a live request burst. |
 | SEC-29 | PASS (unit test) | Function responses set `Cache-Control: no-store, private` and `Vary: Authorization`. |
 | SEC-30 | PARTIAL | Function maps backend failures to generic JSON errors and logs phase/status/request ID only; live provider error cases were not tested. |
 | SEC-31–34 | PARTIAL | The production site responds over HTTPS; headers, environment isolation, and debug configuration need review. |
