@@ -1,10 +1,11 @@
 # MD Finance — personal finance workspace
 
-A responsive INR-first finance app with password accounts and private per-user cloud workspaces. The app fails closed: until Supabase is configured, it does not show or save financial data. It is installable as a Progressive Web App (PWA) on Android and iOS. No Node/npm asset build is required.
+A responsive INR-first finance app with password accounts and private per-user cloud workspaces. The app fails closed: until Supabase is configured, it does not show or save financial data. It includes monthly and yearly spending reports, transaction history by selected month, a numeric amount keypad, a graphite palette with yellow, coral, purple, lime, and cyan accents, a floating four-item bottom dock (Home, Transactions, Add expense, Settings), and installation as a Progressive Web App (PWA) on Android and iOS. Home contains Overview, Reports, Budgets, and Goals sections. No Node/npm asset build is required.
 
 ## Files
 - `site/`: public deployable website (HTML, CSS, vanilla JavaScript).
 - `site/manifest.webmanifest` and app icons: install metadata and icons for Android and iOS home screens.
+- `site/palette.css`: graphite surfaces with yellow, coral, purple, lime, and cyan accents, plus dock navigation and amount keypad styling.
 - `site/SUPABASE-RESEND-SETUP.md`: steps to configure Resend as Supabase Auth's SMTP sender.
 - `schema.sql`: PostgreSQL workspace schema and per-user row-level security policies.
 - `PRIVATE-import.json`: private personal financial data. It is excluded from Git and is not part of the public site allowlist. Keep your own copies protected.
@@ -70,6 +71,7 @@ Free tiers have quotas and may change; Supabase may pause inactive free projects
 ## Financial rules
 - Planned income and expenses do not affect balances. Record actual income, expenses, and transfers separately. Budgets may overlap; goal allocations are tracking entries, not real cash movements.
 - Available balance is the sum of opening balances and all recorded income, expenses and internal transfers; the month selector filters reports, not current balance. CSV exports all transactions. JSON export/import includes the entire workspace.
+- Use **Spending reports** for selected-month totals and transaction history, or switch to **Yearly** for income, expenses, cash flow, a month-by-month chart, and monthly transaction links. The arrows beside the month picker move between months, including previous years.
 - Cash transfers do not count as income/expense. Negative recorded balances can indicate missing transactions. Cloud writes are saved only after database acknowledgement; on concurrent edits reload before retrying.
 
 ## Security and deployment status

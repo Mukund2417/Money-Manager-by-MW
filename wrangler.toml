@@ -7,6 +7,7 @@ compatibility_date = "2026-12-12"
 mode = "off"
 
 [env.production.placement]
+mode = "off"
 [[env.production.durable_objects.bindings]]
 name = "IP_RATE_LIMITER"
 class_name = "IpRateLimiter"

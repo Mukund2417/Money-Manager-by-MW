@@ -5,13 +5,14 @@
 
 ## What the website does
 
-MD Finance is a responsive, INR-first personal finance workspace. People can create accounts, sign in, and keep their own transactions, budgets, goals, and profile data in a cloud workspace. Each user gets a separate workspace. The site also includes JSON backup import/export, account screens, and a password visibility control.
+MD Finance is a responsive, INR-first personal finance workspace. People can create accounts, sign in, and keep their own transactions, budgets, goals, and profile data in a cloud workspace. Each user gets a separate workspace. The site also includes monthly and yearly spending reports, previous-month transaction navigation, a keypad-based expense editor, a floating four-item bottom dock on desktop and mobile (Home, Transactions, Add expense, Settings), with Overview/Reports/Budgets/Goals nested under Home, a graphite palette with yellow, coral, purple, lime, and cyan accents, JSON backup import/export, account screens, and a password visibility control.
 
 ## Development stack
 
 | Layer | Technology |
 | --- | --- |
 | Frontend | Static HTML, CSS, and vanilla JavaScript in `site/`; no React or application build step |
+| UI theme | Graphite surfaces with yellow, coral, purple, lime, and cyan accents in `site/palette.css`; desktop/mobile bottom navigation and a keypad expense editor |
 | Mobile install | Progressive Web App manifest and Android/iOS icons; installs from Android Chrome or the iOS/iPadOS Share menu |
 | Authentication | Supabase Auth (email/password) |
 | Database | Supabase PostgreSQL; `public.finance_workspaces` stores one versioned JSONB workspace per user |

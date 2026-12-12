@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>MD Finance | Personal finance</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="palette.css">
   <script src="config.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -46,26 +47,18 @@
     </div>
   </section>
   <div id="shell" class="hidden">
-    <aside>
-      <div class="brand"><span class="logo">MD</span> MD Finance</div>
-      <small class="navlabel">WORKSPACE</small>
+    <aside class="appdock" aria-label="Main navigation">
       <nav id="nav">
-        <button data-view="dashboard" class="active"><span>▦</span> Overview</button>
-        <button data-view="transactions"><span>⇄</span> Transactions</button>
-        <button data-view="budgets"><span>◫</span> Budgets</button>
-        <button data-view="goals"><span>◎</span> Savings goals</button>
-        <button data-view="settings"><span>⚙</span> Settings</button>
+        <button data-view="home" class="active"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><small>Home</small></button>
+        <button data-view="transactions"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M9 10h6M9 14h6M9 18h3"/></svg><small>Transactions</small></button>
+        <button type="button" data-action="nav-add-expense" class="add-nav"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><small>Add expense</small></button>
+        <button data-view="settings"><svg class="navicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7.4 7.4 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7.4 7.4 0 0 1 0 2Z"/></svg><small>Settings</small></button>
       </nav>
-      <div class="sidebottom">
-        <div class="mode" id="mode"></div>
-        <button id="theme" class="plain">◐ Change theme</button>
-        <button id="logout" class="plain hidden">Sign out</button>
-      </div>
     </aside>
     <main>
       <header>
-        <div><div class="eyebrow">YOUR PERSONAL FINANCE SPACE</div><h1 id="pageTitle">Overview</h1></div>
-        <div class="headeractions"><input type="month" id="month" aria-label="Reporting month"><button class="primary" id="add">＋ Add transaction</button></div>
+        <div class="pageheading"><div class="eyebrow"><span class="logo">MD</span> MD FINANCE · PRIVATE WORKSPACE</div><h1 id="pageTitle">Overview</h1><div class="mode" id="mode"></div></div>
+        <div class="headeractions"><div class="periodnav" id="periodNav"><button type="button" id="prevPeriod" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Reporting month"><button type="button" id="nextPeriod" aria-label="Next month">›</button></div><div class="accountactions"><button id="theme" class="plain" aria-label="Change theme" title="Change theme">◐</button><button id="logout" class="plain hidden">Sign out</button></div></div>
       </header>
       <div id="notice" class="notice hidden"></div>
       <div id="content"></div>
@@ -74,9 +67,9 @@
   </div>
   <dialog id="editor">
     <form id="editForm">
-      <div class="dialoghead"><h2 id="dialogTitle">Add transaction</h2><button type="button" class="plain close" aria-label="Close">×</button></div>
+      <div class="dialoghead"><div><div class="eyebrow">NEW RECORD</div><h2 id="dialogTitle">Add expense</h2></div><button type="button" class="plain close" aria-label="Close">×</button></div>
       <div id="fields"></div>
-      <div class="dialogactions"><button type="button" class="close">Cancel</button><button class="primary" type="submit">Save</button></div>
+      <div class="dialogactions"><button type="button" class="close">Cancel</button><button id="dialogSave" class="primary" type="submit">Save expense</button></div>
     </form>
   </dialog>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
