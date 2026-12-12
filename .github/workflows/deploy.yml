@@ -1,4 +1,4 @@
-name: Deploy Finflow to Cloudflare Pages
+name: Deploy MD Finance to Cloudflare Pages
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: finflow-production
+  group: md-finance-production
   cancel-in-progress: true
 
 jobs:
@@ -25,7 +25,7 @@ jobs:
       - name: Build public site
         run: pwsh -NoLogo -NoProfile -File ./scripts/build-public.ps1
       - name: Deploy Pages site and Functions
-        run: npx --yes wrangler@4 pages deploy dist --project-name finflow
+        run: npx --yes wrangler@4 pages deploy dist --project-name md-finance --branch production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

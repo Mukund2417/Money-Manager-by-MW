@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Finflow | Personal finance</title>
+  <title>MD Finance | Personal finance</title>
   <link rel="stylesheet" href="style.css">
   <script src="config.js" defer></script>
   <script src="app.js" defer></script>
@@ -13,7 +13,7 @@
   <div id="toast" role="status" aria-live="polite"></div>
   <section id="auth" class="auth hidden">
     <div class="authcard">
-      <div class="brand"><span class="logo">F</span> Finflow.</div>
+      <div class="brand"><span class="logo">MD</span> MD Finance</div>
       <h1 id="authTitle">Sign in</h1>
       <p id="authSubtitle">Sign in to your private finance workspace. Each account has its own private financial records.</p>
       <p id="setupMsg" class="hidden" role="status"></p>
@@ -33,14 +33,14 @@
         </label>
         <button id="authSubmit" class="primary" type="submit">Sign in</button>
         <button type="button" id="forgot" class="plain">Reset password</button>
-        <p class="authswitch"><span id="authSwitchPrompt">New to Finflow?</span> <button type="button" id="authSwitch" class="text-button">Create account</button></p>
+        <p class="authswitch"><span id="authSwitchPrompt">New to MD Finance?</span> <button type="button" id="authSwitch" class="text-button">Create account</button></p>
       </form>
       <p id="authMsg" role="status" aria-live="polite"></p>
     </div>
   </section>
   <div id="shell" class="hidden">
     <aside>
-      <div class="brand"><span class="logo">F</span> Finflow<span class="accent">.</span></div>
+      <div class="brand"><span class="logo">MD</span> MD Finance</div>
       <small class="navlabel">WORKSPACE</small>
       <nav id="nav">
         <button data-view="dashboard" class="active"><span>▦</span> Overview</button>
@@ -62,7 +62,7 @@
       </header>
       <div id="notice" class="notice hidden"></div>
       <div id="content"></div>
-      <footer>Finflow · All amounts in INR · Based on your recorded transactions, not live bank feeds.</footer>
+      <footer>MD Finance · All amounts in INR · Based on your recorded transactions, not live bank feeds.</footer>
     </main>
   </div>
   <dialog id="editor">

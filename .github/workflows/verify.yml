@@ -1,4 +1,4 @@
-name: Verify Finflow
+name: Verify MD Finance
 
 on:
   push:
