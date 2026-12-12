@@ -1,0 +1,14 @@
+# Personal financial exports and local credentials
+PRIVATE-import.json
+*.backup.json
+*.financial-backup.json
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+
+# Generated deployment output and local tooling
+/dist/
+/node_modules/
+npm-debug.log*

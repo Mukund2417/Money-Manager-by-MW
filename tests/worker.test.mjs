@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequest } from '../functions/api/workspace.js';
+
+const userId = '91c8da9c-7d56-4a2a-8b26-a48ed6ff1090';
+const env = { SUPABASE_URL: 'https://sample-project.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_value' };
+const workspace = {
+  version: 1,
+  profile: { name: 'Synthetic', opening: 0, cash: 0, monthlyIncome: 0, fixed: 0, dailyBudget: 0, savingsTarget: 0, openingDate: '2026-12-01' },
+  transactions: [{ id: 'synthetic-1', type: 'expense', description: 'Test only', amount: 12.34, date: '2026-12-12', category: 'Other', method: 'UPI', account: 'bank' }],
+  budgets: [],
+  goals: []
+};
+
+function request(method, { token = 'synthetic-user-token', body, headers = {} } = {}) {
+  const requestHeaders = new Headers(headers);
+  if (token) requestHeaders.set('Authorization', `Bearer ${token}`);
+  if (body !== undefined && !requestHeaders.has('Content-Type')) requestHeaders.set('Content-Type', 'application/json');
+  return new Request('https://finflow.example/api/workspace', {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+  });
+}
+
+async function run(req) {
+  return onRequest({ request: req, env });
+}
+
+test('rejects missing authentication before querying the database', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => { throw new Error('fetch should not run'); };
+  const response = await run(request('GET', { token: null }));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, 'unauthorized');
+});
+
+test('GET verifies the user and derives the row filter from the verified identity', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const calls = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    return Response.json([{ data: workspace, revision: 7 }]);
+  };
+  const response = await run(request('GET'));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.revision, 7);
+  assert.deepEqual(body.data, workspace);
+  assert.match(calls[1].url, new RegExp(`user_id=eq\\.${userId}`));
+  assert.equal(calls[1].init.headers.Authorization, 'Bearer synthetic-user-token');
+  assert.equal(response.headers.get('Cache-Control'), 'no-store, private');
+});
+
+test('returns generic database errors without provider details', async t => {
+  const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  t.after(() => { globalThis.fetch = originalFetch; console.warn = originalWarn; });
+  const logs = [];
+  console.warn = message => logs.push(String(message));
+  globalThis.fetch = async input => {
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    return Response.json({ message: 'private connection string must not escape' }, { status: 500 });
+  };
+  const response = await run(request('GET'));
+  const body = await response.text();
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(body, /private connection string/);
+  assert.equal(logs.length, 1);
+  assert.doesNotMatch(logs[0], /synthetic-user-token|private connection string/);
+});
+
+test('POST assigns ownership from verified auth and never accepts client identity', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let inserted;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    inserted = JSON.parse(init.body);
+    return Response.json([{ revision: 1 }]);
+  };
+  const response = await run(request('POST', { body: { data: workspace } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(inserted, { user_id: userId, data: workspace, revision: 1 });
+});
+
+test('rejects malformed workspace and unauthorized fields', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let databaseCalls = 0;
+  globalThis.fetch = async input => {
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    databaseCalls++;
+    return Response.json([]);
+  };
+  const malformed = await run(request('POST', { body: { data: { ...workspace, transactions: [{ ...workspace.transactions[0], amount: -4 }] } } }));
+  assert.equal(malformed.status, 400);
+  const massAssigned = await run(request('POST', { body: { data: workspace, user_id: '11111111-1111-4111-8111-111111111111' } }));
+  assert.equal(massAssigned.status, 400);
+  assert.equal(databaseCalls, 0);
+});
+
+test('PATCH scopes revision updates and returns a conflict when no row matches', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let updateUrl;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    updateUrl = String(input);
+    assert.equal(init.method, 'PATCH');
+    return Response.json([]);
+  };
+  const response = await run(request('PATCH', { body: { data: workspace, expectedRevision: 4 } }));
+  assert.equal(response.status, 409);
+  assert.match(updateUrl, /revision=eq\.4/);
+  assert.match(updateUrl, new RegExp(`user_id=eq\\.${userId}`));
+});
+
+test('rejects unsupported methods, media types, and oversized bodies', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async input => String(input).endsWith('/auth/v1/user') ? Response.json({ id: userId }) : Response.json([]);
+  assert.equal((await run(request('DELETE'))).status, 405);
+  assert.equal((await run(request('POST', { headers: { 'Content-Type': 'text/plain' }, body: '{}' }))).status, 415);
+  const oversized = new Request('https://finflow.example/api/workspace', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer synthetic-user-token', 'Content-Type': 'application/json' },
+    body: new Uint8Array(10 * 1024 * 1024 + 1)
+  });
+  assert.equal((await run(oversized)).status, 413);
+});
