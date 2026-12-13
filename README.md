@@ -8,6 +8,7 @@ MD Finance is a personal finance web app for recording transactions and reviewin
 
 - Record income, expenses, and transfers.
 - Review transaction history and monthly or yearly spending reports.
+- Browse month by month: past periods use their month-end balance, empty months show no balance, and future months are marked as not started.
 - Track budgets and savings goals.
 - Get an adaptive daily spending allowance based on current balance, monthly savings reserve, and days remaining; overspending recalculates the allowance for future days.
 - Select any day on the spending chart to see that day's total and expense details.
