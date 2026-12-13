@@ -5,7 +5,7 @@
 
 ## What the website does
 
-MD Finance is a responsive, INR-first personal finance workspace. People can create accounts, sign in, and keep their own transactions, budgets, goals, and profile data in a cloud workspace. Each user gets a separate workspace. The site also includes monthly and yearly spending reports, an adaptive daily allowance that recalculates from current balance after a monthly savings reserve, previous-month transaction navigation, a keypad-based expense editor, a floating four-item bottom dock on desktop and mobile (Home, Transactions, Add expense, Settings), with Overview/Reports/Budgets/Goals nested under Home, a translucent glass theme in deep green, pale sage, and muted teal, JSON backup import/export, account screens, and a password visibility control.
+MD Finance is a responsive, INR-first personal finance workspace. People can create accounts, sign in, and keep their own transactions, budgets, goals, and profile data in a cloud workspace. Each user gets a separate workspace. The site also includes monthly and yearly spending reports, an adaptive daily allowance that recalculates from current balance after a monthly savings reserve, selectable daily chart bars that reveal each day's expense total and transaction details, previous-month transaction navigation, a keypad-based expense editor, a floating four-item bottom dock on desktop and mobile (Home, Transactions, Add expense, Settings), with Overview/Reports/Budgets/Goals nested under Home, a translucent glass theme in deep green, pale sage, and muted teal, JSON backup import/export, account screens, and a password visibility control.
 
 ## Development stack
 

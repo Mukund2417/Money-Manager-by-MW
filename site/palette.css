@@ -1040,3 +1040,45 @@ html[data-theme=light] #editor {
   color: var(--cyan);
   background: var(--accentbg);
 }
+
+.daybar {
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.daybar:hover {
+  transform: none;
+  background: transparent;
+}
+
+.daybar:hover span,
+.daybar[aria-pressed=true] span {
+  opacity: 1 !important;
+  filter: brightness(1.22);
+}
+
+.daily-detail {
+  max-height: 270px;
+  margin-top: 15px;
+  padding-top: 12px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+
+.daily-detail-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.daily-detail-heading span {
+  color: var(--accent);
+  font-weight: 700;
+  text-align: right;
+}

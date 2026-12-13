@@ -10,6 +10,7 @@ MD Finance is a personal finance web app for recording transactions and reviewin
 - Review transaction history and monthly or yearly spending reports.
 - Track budgets and savings goals.
 - Get an adaptive daily spending allowance based on current balance, monthly savings reserve, and days remaining; overspending recalculates the allowance for future days.
+- Select any day on the spending chart to see that day's total and expense details.
 - Create an account and sign in with Supabase Auth.
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Export or import a JSON workspace backup.
