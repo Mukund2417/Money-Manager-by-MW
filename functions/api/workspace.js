@@ -50,7 +50,9 @@ function validWorkspace(value) {
       !value.profile || typeof value.profile !== 'object' || Array.isArray(value.profile) ||
       !Array.isArray(value.transactions) || !Array.isArray(value.budgets) || !Array.isArray(value.goals)) return false;
   const profile = value.profile;
-  if (!text(profile.name) || !date(profile.openingDate) ||
+  if (!text(profile.name) || !text(profile.avatar || '', 350000) ||
+      (profile.avatar && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(profile.avatar)) ||
+      !date(profile.openingDate) ||
       !['opening', 'cash', 'monthlyIncome', 'fixed', 'dailyBudget', 'savingsTarget']
         .every(key => amount(profile[key], key === 'opening'))) return false;
   if (value.transactions.length > 20000 || value.budgets.length > 500 || value.goals.length > 500) return false;

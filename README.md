@@ -16,7 +16,7 @@ MD Finance is a personal finance web app for recording transactions and reviewin
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Export or import a JSON workspace backup.
 - Use a floating bottom navigation bar and a translucent glass interface in deep green, pale sage, and muted teal.
-- Use Light mode by default, with Profile, Theme, and Data & Privacy sections in Settings.
+- Use Light mode by default, with a desktop sidebar and mobile navigation drawer, plus Profile, Theme, and Data & Privacy sections in Settings. Account details appear under Data & Privacy.
 - Apply request throttling through a Cloudflare Durable Object rate limiter.
 
 ## Technology
