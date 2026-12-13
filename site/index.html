@@ -66,7 +66,7 @@
     </aside>
     <main>
       <header>
-        <div class="pageheading"><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1 id="pageTitle">Overview</h1></div>
+        <div class="pageheading"><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span id="sidebarToggleAvatar" class="sidebar-toggle-avatar" aria-hidden="true">MD</span></button><h1 id="pageTitle">Overview</h1></div>
         <div class="headeractions"><div class="periodnav" id="periodNav"><button type="button" id="prevPeriod" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Reporting month"><button type="button" id="nextPeriod" aria-label="Next month">›</button></div></div>
       </header>
       <div id="notice" class="notice hidden"></div>
@@ -80,6 +80,15 @@
       <div id="fields"></div>
       <div class="dialogactions"><button type="button" class="close">Cancel</button><button id="dialogSave" class="primary" type="submit">Save expense</button></div>
     </form>
+  </dialog>
+  <dialog id="avatarEditor" aria-labelledby="avatarEditorTitle">
+    <div class="avatar-editor-shell">
+      <div class="dialoghead"><div><div class="eyebrow">PROFILE PHOTO</div><h2 id="avatarEditorTitle">Crop and rotate</h2></div><button id="avatarEditorClose" type="button" class="plain close" aria-label="Close">×</button></div>
+      <p class="muted avatar-help">Drag the picture to adjust the crop. Zoom or rotate it before saving.</p>
+      <div id="avatarCropFrame" class="avatar-crop-frame"><canvas id="avatarCropCanvas" width="512" height="512" aria-label="Profile picture crop preview"></canvas></div>
+      <div class="avatar-editor-controls"><button id="avatarRotateLeft" type="button">↶ Rotate left</button><button id="avatarRotateRight" type="button">↷ Rotate right</button><label>Zoom<input id="avatarZoom" type="range" min="1" max="3" step="0.01" value="1"></label></div>
+      <div class="dialogactions"><button id="avatarCancel" type="button">Cancel</button><button id="avatarSave" type="button" class="primary">Save picture</button></div>
+    </div>
   </dialog>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
 </body>

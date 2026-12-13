@@ -234,6 +234,81 @@ header {
   backdrop-filter: blur(5px);
 }
 
+#avatarEditor {
+  width: min(460px, calc(100vw - 28px));
+  max-width: none;
+  max-height: min(92dvh, 760px);
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .45);
+}
+
+#avatarEditor::backdrop {
+  background: rgba(12, 17, 21, .58);
+  backdrop-filter: blur(7px);
+}
+
+.avatar-editor-shell {
+  display: grid;
+  gap: 15px;
+  padding: 22px;
+}
+
+.avatar-help {
+  margin: 0;
+}
+
+.avatar-crop-frame {
+  width: min(72vw, 280px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #111916;
+  border: 2px solid rgba(59, 143, 123, .55);
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgba(59, 143, 123, .2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.avatar-crop-frame:active {
+  cursor: grabbing;
+}
+
+.avatar-crop-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.avatar-editor-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-editor-controls label {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.avatar-editor-controls input[type="range"] {
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.avatar-editor-shell .dialogactions {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
 #editForm {
   display: grid;
   gap: 17px;
@@ -1230,6 +1305,16 @@ html[data-theme="dark"] .settings-nav {
   margin: 2px 10px 0;
 }
 
+.settings-nav .settings-home {
+  color: var(--text);
+  background: rgba(59, 143, 123, .08);
+  border-color: var(--line);
+}
+
+.settings-nav .settings-home:hover {
+  background: rgba(59, 143, 123, .15);
+}
+
 .settings-nav nav {
   display: grid;
   gap: 4px;
@@ -1326,20 +1411,32 @@ html[data-theme="dark"] .settings-nav button.active {
     width: 42px;
     height: 42px;
     flex: none;
-    padding: 9px;
+    padding: 2px;
     color: var(--text);
     background: var(--card);
     border-color: var(--line);
-    border-radius: 12px;
+    border-radius: 50%;
+    overflow: hidden;
   }
 
-  .sidebar-toggle svg {
-    width: 21px;
-    height: 21px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
+  .sidebar-toggle-avatar {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    color: var(--accent);
+    background: rgba(59, 143, 123, .13);
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 750;
+  }
+
+  .sidebar-toggle-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   main {
