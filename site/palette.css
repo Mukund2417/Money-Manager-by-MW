@@ -1082,3 +1082,27 @@ html[data-theme=light] #editor {
   font-weight: 700;
   text-align: right;
 }
+
+button[data-action="sign-out"] {
+  color: #cf6a6a !important;
+  border-color: rgba(207, 106, 106, .4);
+  background: rgba(207, 106, 106, .09);
+}
+
+button[data-action="sign-out"]:hover {
+  color: #f2dada !important;
+  border-color: rgba(207, 106, 106, .68);
+  background: rgba(207, 106, 106, .18);
+}
+
+html[data-theme="light"] button[data-action="sign-out"] {
+  color: #a52f37 !important;
+  border-color: rgba(165, 47, 55, .34);
+  background: rgba(165, 47, 55, .07);
+}
+
+html[data-theme="light"] button[data-action="sign-out"]:hover {
+  color: #7f2028 !important;
+  border-color: rgba(127, 32, 40, .55);
+  background: rgba(165, 47, 55, .13);
+}
