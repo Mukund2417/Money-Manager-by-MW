@@ -418,35 +418,9 @@ html[data-theme=light] .amount-display {
   -moz-appearance: textfield;
 }
 
-.amount-keypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
 
-.amount-keypad button {
-  min-height: 49px;
-  color: var(--text);
-  background: color-mix(in srgb, var(--card) 72%, var(--bg));
-  border-color: var(--line);
-  font-size: 19px;
-  font-weight: 650;
-}
 
-.amount-keypad button:hover {
-  color: #27232e;
-  background: #c49bf3;
-  border-color: #dec8ff;
-}
 
-.keypad-clear {
-  justify-self: end;
-  padding: 3px 8px;
-  color: var(--cyan);
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-}
 
 .transaction-details {
   gap: 11px;
@@ -535,13 +509,7 @@ html[data-theme=light] .amount-display {
     padding: 18px 17px calc(16px + env(safe-area-inset-bottom));
   }
 
-  .amount-keypad {
-    gap: 6px;
-  }
 
-  .amount-keypad button {
-    min-height: 44px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -686,16 +654,7 @@ html[data-theme=light] #editor {
   background: linear-gradient(145deg, rgba(180, 199, 207, .12), rgba(255, 255, 255, .035));
 }
 
-.amount-keypad button {
-  background: rgba(255, 255, 255, .055);
-  border-color: rgba(224, 233, 238, .13);
-}
 
-.amount-keypad button:hover {
-  color: var(--text);
-  background: rgba(173, 190, 198, .2);
-  border-color: rgba(224, 233, 238, .25);
-}
 
 .transfer-note {
   color: var(--cyan);
@@ -839,11 +798,6 @@ html[data-theme=light] #editor {
   background: linear-gradient(145deg, rgba(59, 143, 123, .14), rgba(234, 243, 231, .035));
 }
 
-.amount-keypad button:hover {
-  color: var(--text);
-  background: rgba(59, 143, 123, .22);
-  border-color: rgba(143, 196, 179, .28);
-}
 
 .transfer-note {
   color: var(--cyan);
