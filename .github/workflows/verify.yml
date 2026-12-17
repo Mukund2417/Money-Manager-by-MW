@@ -1,4 +1,4 @@
-name: Verify MD Finance
+name: Verify Money Manager by MW
 
 on:
   push:
