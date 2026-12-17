@@ -1,4 +1,4 @@
-# Send MD Finance Auth email with Resend
+# Send Money Manager by MW Auth email with Resend
 
 Supabase's built-in sender is for testing and currently allows 2 emails per hour. Connecting Resend uses Supabase's custom SMTP settings; the Resend key stays in Supabase and does not go into the website code or GitHub.
 
@@ -11,12 +11,12 @@ Supabase's built-in sender is for testing and currently allows 2 emails per hour
 
 ## 2. Enter SMTP details in Supabase
 
-Open the MD Finance project in Supabase Dashboard → **Authentication → Settings → SMTP Settings** (the exact menu label may appear as **SMTP**). Enable custom SMTP and enter:
+Open the Money Manager by MW project in Supabase Dashboard → **Authentication → Settings → SMTP Settings** (the exact menu label may appear as **SMTP**). Enable custom SMTP and enter:
 
 | Supabase field | Value |
 | --- | --- |
 | Sender email | An address at your verified domain, such as `no-reply@yourdomain.com` |
-| Sender name | `MD Finance` |
+| Sender name | `Money Manager by MW` |
 | Host | `smtp.resend.com` |
 | Port | `465` |
 | Username | `resend` |
@@ -32,7 +32,7 @@ Do not disable email confirmation to work around limits. Configure CAPTCHA in Su
 
 ## 4. Test it
 
-Use a test email address to create an account, confirm the email, and request one password reset. Check **Resend → Emails/Logs** if delivery fails. Check the Supabase Auth logs and verify the sender domain and DNS if Supabase reports an SMTP error. Keep the site's allowed redirect URL set to `https://md-finance.pages.dev/**`.
+Use a test email address to create an account, confirm the email, and request one password reset. Check **Resend → Emails/Logs** if delivery fails. Check the Supabase Auth logs and verify the sender domain and DNS if Supabase reports an SMTP error. Keep the site's allowed redirect URL set to `https://money-manager-by-mw.pages.dev/**`.
 
 References:
 

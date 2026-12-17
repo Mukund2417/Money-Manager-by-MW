@@ -1,25 +1,25 @@
-# MD Finance — Website Report
+# Money Manager by MW — Website Report
 
-**Report date:** 12 December 2026  
-**Production site:** <https://md-finance.pages.dev>
+**Report date:** 17 December 2026
+**Production site:** <https://money-manager-by-mw.pages.dev>
 
 ## What the website does
 
-MD Finance is a responsive, INR-first personal finance workspace. People can create accounts, sign in, and keep their own transactions, budgets, goals, and profile data in a cloud workspace. Each user gets a separate workspace. The site also includes monthly and yearly spending reports, an adaptive daily allowance that recalculates from current balance after a monthly savings reserve, selectable daily chart bars that reveal each day's expense total and transaction details, previous-month transaction navigation, a keypad-based expense editor, a floating four-item bottom dock on desktop and mobile (Home, Transactions, Add expense, Settings), with Overview/Reports/Budgets/Goals nested under Home, a translucent glass theme in deep green, pale sage, and muted teal, JSON backup import/export, account screens, and a password visibility control.
+Money Manager by MW is a responsive, INR-first personal finance workspace. People can create accounts, sign in, and keep their own transactions, budgets, goals, and profile data in a cloud workspace. Each user gets a separate workspace. The site also includes monthly and yearly spending reports, an adaptive daily allowance that recalculates from current balance after a monthly savings reserve, selectable daily chart bars that reveal each day's expense total and transaction details, previous-month transaction navigation, a directly editable expense amount, a floating Add expense button, a desktop sidebar and mobile navigation drawer, with Overview/Reports/Budgets/Goals under Home, a translucent glass theme in deep green, pale sage, and muted teal, JSON backup import/export, account screens, and a password visibility control.
 
 ## Development stack
 
 | Layer | Technology |
 | --- | --- |
 | Frontend | Static HTML, CSS, and vanilla JavaScript in `site/`; no React or application build step |
-| UI theme | Translucent deep-green glass surfaces with pale sage and muted teal accents in `site/palette.css`; desktop/mobile bottom navigation and a keypad expense editor |
+| UI theme | Translucent deep-green glass surfaces with pale sage and muted teal accents in `site/palette.css`; desktop sidebar, mobile navigation drawer, and a floating Add expense button |
 | Mobile install | Progressive Web App manifest and Android/iOS icons; installs from Android Chrome or the iOS/iPadOS Share menu |
 | Authentication | Supabase Auth (email/password) |
 | Database | Supabase PostgreSQL; `public.finance_workspaces` stores one versioned JSONB workspace per user |
 | Database access | Cloudflare Pages Function at `/api/workspace`; checks the Supabase access token and sends the user's JWT to PostgREST |
-| Hosting | Cloudflare Pages at `md-finance.pages.dev` |
+| Hosting | Cloudflare Pages at `money-manager-by-mw.pages.dev` |
 | Abuse protection | Cloudflare Worker and Durable Object rate limiter; over 30 requests in a rolling 10-second window triggers a 30-minute IP block |
-| CI/CD | GitHub Actions has verification and deployment workflows; Cloudflare deployment needs the GitHub Actions secrets and API token scopes configured correctly |
+| CI/CD | GitHub Actions has a deployment workflow; Cloudflare deployment needs the GitHub Actions secrets and API token scopes configured correctly |
 | Libraries | Supabase browser client loaded from jsDelivr; currently configured through a floating major-version URL |
 
 Source files: `site/`, `functions/api/workspace.js`, `schema.sql`, `rate-limiter/`, and `.github/workflows/`.
@@ -65,9 +65,9 @@ Supabase connection guide: <https://supabase.com/docs/guides/database/connecting
 
 ### Latest local application export found today
 
-[`PRIVATE-import.json`](./PRIVATE-import.json) is a valid JSON application export modified **12 December 2026 at 01:56** local time. It contains 10 transactions, 2 budgets, and 1 goal. The file is excluded from Git and the public website build. Keep it private.
+[`PRIVATE-import.json`](./PRIVATE-import.json) is a valid JSON application export modified **17 December 2026 at 01:56** local time. It contains 10 transactions, 2 budgets, and 1 goal. The file is excluded from Git and the public website build. Keep it private.
 
-This is the newest local backup file found in the project, **not a newly downloaded full Supabase database backup**. To create a fresh user-workspace export after signing in, use the website's **Settings → Download JSON backup**. This is the easiest backup for importing into MD Finance again.
+This is the newest local backup file found in the project, **not a newly downloaded full Supabase database backup**. To create a fresh user-workspace export after signing in, use the website's **Settings → Download JSON backup**. This is the easiest backup for importing into Money Manager by MW again.
 
 For a full PostgreSQL dump, use Supabase's documented CLI backup procedure. It requires the database password and a supported connection; do not put the password into source code or send it in chat. Automatic downloadable backups are plan-dependent; the Supabase Free plan does not provide downloadable daily dashboard backups. Check your current plan before relying on scheduled backups.
 
@@ -79,11 +79,11 @@ CLI backup/restore guide: <https://supabase.com/docs/guides/platform/migrating-w
 
 **Google Ads** is normally for paying to advertise your business. For a website owner who wants to earn from ad placements, the relevant service is **Google AdSense**.
 
-1. Build a public part of MD Finance with original, useful finance education content (for example, budgeting guides). AdSense reviews the public site and may reject it; approval and revenue are not guaranteed.
+1. Build a public part of Money Manager by MW with original, useful finance education content (for example, budgeting guides). AdSense reviews the public site and may reject it; approval and revenue are not guaranteed.
 2. Publish public About, Contact, and Privacy Policy pages. The privacy policy must explain relevant advertising cookies and user choices if AdSense is used.
-3. Create/sign into an AdSense account, add `https://md-finance.pages.dev` under **Sites**, and follow the verification and review steps. Google only serves ads after the site is approved and marked ready.
+3. Create/sign into an AdSense account, add `https://money-manager-by-mw.pages.dev` under **Sites**, and follow the verification and review steps. Google only serves ads after the site is approved and marked ready.
 4. After approval, choose Auto ads or create ad units. For Auto ads, copy the exact AdSense snippet from your account and add it inside the `<head>` in `site/index.html`, then deploy through the repository's regular deployment workflow. Do not copy a sample publisher ID from an online example; use your own AdSense code.
-5. If AdSense asks for `ads.txt`, put the exact account-provided line in a root-level `ads.txt` file so it is reachable at `https://md-finance.pages.dev/ads.txt`, then deploy.
+5. If AdSense asks for `ads.txt`, put the exact account-provided line in a root-level `ads.txt` file so it is reachable at `https://money-manager-by-mw.pages.dev/ads.txt`, then deploy.
 
 Because this website holds private personal finance records, keep ad code on public content pages only. Do not put ad scripts on signed-in dashboards or expose users' transaction data to ad crawlers. AdSense policies, country requirements, and consent obligations apply; verify the current requirements in your own account before launch.
 
@@ -103,8 +103,8 @@ The site includes a PWA manifest and Android/iOS icons. Android users can instal
 
 ## Useful links
 
-- Website: <https://md-finance.pages.dev>
-- Cloudflare Pages: <https://dash.cloudflare.com/> → Workers & Pages → `md-finance`
+- Website: <https://money-manager-by-mw.pages.dev>
+- Cloudflare Pages: <https://dash.cloudflare.com/> → Workers & Pages → `money-manager-by-mw`
 - Supabase: <https://supabase.com/dashboard>
 - GitHub Actions: open the connected GitHub repository → **Actions**
 

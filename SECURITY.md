@@ -1,6 +1,6 @@
-# MD Finance security status
+# Money Manager by MW security status
 
-Last checked: 2026-12-12. This records local evidence only. No production readiness or compliance claim is made.
+Last checked: 2026-12-12. The production URL checks below refer to the former `md-finance.pages.dev` deployment. The new `money-manager-by-mw.pages.dev` deployment requires its own verification. This records local evidence only. No production readiness or compliance claim is made.
 
 ## Trust boundaries
 
@@ -66,4 +66,4 @@ flowchart LR
   Static[Allowlisted dist assets] --> Browser
 ```
 
-**Live deployment; production readiness remains unverified.** The new site is deployed at `https://md-finance.pages.dev`. Before treating it as production-ready, verify Supabase redirects and cross-account RLS, configure rate limits, test reset/session behavior and backup recovery, pin the CDN dependency, and review live headers and missing-file behavior. Do not upload the repository root or private backup.
+**Production readiness remains unverified.** The former deployment was at `https://md-finance.pages.dev`. The current project is `https://money-manager-by-mw.pages.dev`. Before treating it as production-ready, verify Supabase redirects and cross-account RLS, configure rate limits, test reset/session behavior and backup recovery, pin the CDN dependency, and review live headers and missing-file behavior. Do not upload the repository root or private backup.

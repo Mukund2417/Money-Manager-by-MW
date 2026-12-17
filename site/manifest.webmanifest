@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "MD Finance",
-  "short_name": "MD Finance",
+  "name": "Money Manager by MW",
+  "short_name": "Money Manager",
   "description": "Your private personal finance workspace.",
   "start_url": "/",
   "scope": "/",

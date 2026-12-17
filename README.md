@@ -1,8 +1,8 @@
-# MD Finance
+# Money Manager by MW
 
-MD Finance is a personal finance web app for recording transactions and reviewing spending over time. Each user signs in to a separate workspace, so one account is intended to access only its own financial records.
+Money Manager by MW is a personal finance web app for recording transactions and reviewing spending over time. Each user signs in to a separate workspace, so one account is intended to access only its own financial records.
 
-**Live site:** [md-finance.pages.dev](https://md-finance.pages.dev)
+**Live site:** [money-manager-by-mw.pages.dev](https://money-manager-by-mw.pages.dev)
 
 ## Features
 
@@ -15,7 +15,7 @@ MD Finance is a personal finance web app for recording transactions and reviewin
 - Create an account and sign in with Supabase Auth.
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Export or import a JSON workspace backup.
-- Use a floating bottom navigation bar and a translucent glass interface in deep green, pale sage, and muted teal.
+- Use a floating Add expense button and a translucent glass interface in deep green, pale sage, and muted teal.
 - Use Light mode by default, with a desktop sidebar and mobile navigation drawer, plus Profile, Theme, and Data & Privacy sections in Settings. Account details appear under Data & Privacy.
 - Apply request throttling through a Cloudflare Durable Object rate limiter.
 
@@ -68,7 +68,7 @@ The app has no frontend package-install or bundling step. Wrangler is used to pr
 2. In the Supabase SQL Editor, run the contents of [`schema.sql`](schema.sql).
 3. Set the Supabase project URL and **publishable key** in `site/config.js`.
 4. Copy `.dev.vars.example` to `.dev.vars` and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the local Pages Function.
-5. In Supabase Authentication URL Configuration, allow the local preview URL and the production URL `https://md-finance.pages.dev/**`.
+5. In Supabase Authentication URL Configuration, set the Site URL to `https://money-manager-by-mw.pages.dev` and allow `https://money-manager-by-mw.pages.dev/**`. Keep the old URL allowed while migrating existing email links.
 
 Use only a browser-safe publishable key in frontend configuration. Never put a database password, Supabase secret key, or service-role key in `site/`, GitHub, or a public build. The service-role key bypasses row-level security.
 
@@ -104,7 +104,7 @@ These checks should be repeated after material changes to authentication, SQL po
 
 ## Deploy to Cloudflare
 
-The production Pages project is [`md-finance.pages.dev`](https://md-finance.pages.dev). The project uses Direct Upload, so deployment runs through Wrangler from the repository root; uploading a static folder through the dashboard does not compile the Pages Functions.
+The production Pages project is [`money-manager-by-mw.pages.dev`](https://money-manager-by-mw.pages.dev). The project uses Direct Upload, so deployment runs through Wrangler from the repository root; uploading a static folder through the dashboard does not compile the Pages Functions.
 
 ### GitHub Actions deployment
 
@@ -123,7 +123,7 @@ After authenticating Wrangler and building the public output, run:
 
 ```powershell
 npx wrangler deploy --config rate-limiter/wrangler.jsonc
-npx wrangler pages deploy dist --project-name md-finance --branch production
+npx wrangler pages deploy dist --project-name money-manager-by-mw --branch production
 ```
 
 Do not deploy `PRIVATE-import.json` or other personal exports. Review the generated `dist/` contents before a manual upload or deployment.
@@ -138,7 +138,7 @@ Do not deploy `PRIVATE-import.json` or other personal exports. Review the genera
 
 ## Project documentation
 
-- [Website and security report](MD-Finance-Website-Report.md)
+- [Website and security report](Money-Manager-by-MW-Website-Report.md)
 - [Supabase and Resend email setup](site/SUPABASE-RESEND-SETUP.md)
 - [Security policy](SECURITY.md)
 
