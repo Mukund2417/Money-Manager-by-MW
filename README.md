@@ -104,7 +104,7 @@ These checks should be repeated after material changes to authentication, SQL po
 
 ## Deploy to Cloudflare
 
-The production Pages project is [`money-manager-by-mw.pages.dev`](https://money-manager-by-mw.pages.dev). The project uses Direct Upload, so deployment runs through Wrangler from the repository root; uploading a static folder through the dashboard does not compile the Pages Functions.
+The production Pages project is [`money-manager-by-mw.pages.dev`](https://money-manager-by-mw.pages.dev). Its production branch is `main`. GitHub Actions uses Wrangler to deploy the public build and Pages Functions from the repository root.
 
 ### GitHub Actions deployment
 
@@ -123,7 +123,7 @@ After authenticating Wrangler and building the public output, run:
 
 ```powershell
 npx wrangler deploy --config rate-limiter/wrangler.jsonc
-npx wrangler pages deploy dist --project-name money-manager-by-mw --branch production
+npx wrangler pages deploy dist --project-name money-manager-by-mw --branch main
 ```
 
 Do not deploy `PRIVATE-import.json` or other personal exports. Review the generated `dist/` contents before a manual upload or deployment.
