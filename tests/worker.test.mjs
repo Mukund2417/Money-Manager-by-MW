@@ -103,6 +103,44 @@ test('rejects malformed workspace and unauthorized fields', async t => {
   assert.equal(databaseCalls, 0);
 });
 
+test('stores valid entry times and rejects malformed timestamps', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let saved;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    saved = JSON.parse(init.body);
+    return Response.json([{ revision: 1 }]);
+  };
+  const createdAt = '2026-12-12T09:30:00.000Z';
+  const data = { ...workspace, transactions: [{ ...workspace.transactions[0], createdAt }] };
+  assert.equal((await run(request('POST', { body: { data } }))).status, 200);
+  assert.equal(saved.data.transactions[0].createdAt, createdAt);
+  for (const invalid of ['not a time', '2026-02-30T09:30:00.000Z', null]) {
+    const malformed = { ...data, transactions: [{ ...data.transactions[0], createdAt: invalid }] };
+    assert.equal((await run(request('POST', { body: { data: malformed } }))).status, 400);
+  }
+});
+
+test('allows earlier expenses while rejecting future dates and pre-opening income or transfers', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let saved;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/auth/v1/user')) return Response.json({ id: userId });
+    saved = JSON.parse(init.body);
+    return Response.json([{ revision: 2 }]);
+  };
+  const patch = (type, date) => run(request('PATCH', { body: {
+    expectedRevision: 1,
+    data: { ...workspace, transactions: [{ ...workspace.transactions[0], type, date }] }
+  } }));
+  assert.equal((await patch('expense', '2024-02-29')).status, 200);
+  assert.equal(saved.data.transactions[0].date, '2024-02-29');
+  for (const type of ['income', 'transfer']) assert.equal((await patch(type, '2024-02-29')).status, 400);
+  for (const date of ['2024-02-30', '2999-12-31', '']) assert.equal((await patch('expense', date)).status, 400);
+});
+
 test('PATCH scopes revision updates and returns a conflict when no row matches', async t => {
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });

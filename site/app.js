@@ -6,7 +6,12 @@ const methods=['UPI','Cash','Card','Bank transfer'];
 const colors=['#a9bec6','#c0b6c9','#a9bba9','#c8b8a4','#8fa9b7','#bfa09c','#9ea9a4'];
 const titles={home:'Home',transactions:'Transactions',settings:'Settings'};
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(n);
-const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+function localDate(offset=0){
+ const d=new Date();
+ d.setDate(d.getDate()+offset);
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+const today=()=>localDate();
 const uid=()=>globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const round=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
@@ -17,6 +22,16 @@ let avatarBitmap=null,avatarRotation=0,avatarZoom=1,avatarOffsetX=0,avatarOffset
 let filters={search:'',type:'all',category:'all'};
 const copy=x=>JSON.parse(JSON.stringify(x));
 function validDate(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(Date.parse(x))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;}
+function validTimestamp(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;}
+const entryClock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
+const entryDay=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'});
+function recordedTime(t){
+ if(!validTimestamp(t.createdAt))return '<small class="transaction-time">Time not recorded</small>';
+ const d=new Date(t.createdAt),[year,month,day]=t.date.split('-').map(Number);
+ const sameDay=d.getFullYear()===year&&d.getMonth()+1===month&&d.getDate()===day;
+ const added=(sameDay?'':entryDay.format(d)+', ')+entryClock.format(d);
+ return `<small class="transaction-time"><time datetime="${esc(t.createdAt)}" title="${esc('Added '+d.toLocaleString())}">Added ${esc(added)}</time></small>`;
+}
 function validate(data){
  const number=(n,negative=false)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1e10&&(negative||n>=0)&&round(n)===n;
  const str=(s,l=120)=>typeof s==='string'&&s.length<=l;
@@ -24,7 +39,8 @@ function validate(data){
  if(!data||data.version!==1||!data.profile||!Array.isArray(data.transactions)||!Array.isArray(data.budgets)||!Array.isArray(data.goals))throw Error('Invalid Money Manager by MW backup.');
  const p=data.profile;if(!str(p.name)||!str(p.avatar||'',350000)|| (p.avatar&&!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(p.avatar))||!validDate(p.openingDate)||!['opening','cash','monthlyIncome','fixed','dailyBudget','savingsTarget'].every(k=>number(p[k],k==='opening')))throw Error('Invalid financial profile.');
  if(data.transactions.length>20000||data.budgets.length>500||data.goals.length>500)throw Error('Backup exceeds supported size.');
- if(!data.transactions.every(t=>t&&str(t.id)&&t.id&&str(t.description)&&t.description.trim()&&['expense','income','transfer'].includes(t.type)&&number(t.amount)&&t.amount>0&&validDate(t.date)&&t.date>=p.openingDate&&t.date<=today()&&str(t.category)&&methods.includes(t.method)&&['bank','cash'].includes(t.account))||!ids(data.transactions))throw Error('Invalid or duplicate transaction. Check opening date and transaction dates.');
+ const lastDate=today();
+ if(!data.transactions.every(t=>t&&str(t.id)&&t.id&&str(t.description)&&t.description.trim()&&['expense','income','transfer'].includes(t.type)&&number(t.amount)&&t.amount>0&&validDate(t.date)&&(t.type==='expense'||t.date>=p.openingDate)&&t.date<=lastDate&&str(t.category)&&methods.includes(t.method)&&['bank','cash'].includes(t.account)&&(t.createdAt===undefined||validTimestamp(t.createdAt)))||!ids(data.transactions))throw Error('Invalid or duplicate transaction. Check opening date and transaction dates.');
  if(!data.budgets.every(b=>b&&str(b.id)&&b.id&&str(b.name)&&b.name.trim()&&number(b.amount)&&b.amount>0&&str(b.category)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month))||!ids(data.budgets))throw Error('Invalid budget.');
  if(!data.goals.every(g=>g&&str(g.id)&&g.id&&str(g.name)&&g.name.trim()&&number(g.target)&&g.target>0&&number(g.saved)&&(!g.date||validDate(g.date)))||!ids(data.goals))throw Error('Invalid savings goal.');
  return data;
@@ -33,7 +49,17 @@ function adaptiveDailyBudget(s){const now=today(),day=Number(now.slice(8)),year=
 function stats(s=state,m=month){
  const tx=s.transactions.filter(t=>t.date.startsWith(m)),expenses=tx.filter(t=>t.type==='expense'),income=sum(tx.filter(t=>t.type==='income').map(t=>t.amount)),spent=sum(expenses.map(t=>t.amount)),year=Number(m.slice(0,4)),monthNumber=Number(m.slice(5,7)),lastDay=String(new Date(year,monthNumber,0).getDate()).padStart(2,'0'),cutoff=`${m}-${lastDay}`;
  let bank=s.profile.opening,cash=s.profile.cash,periodBank=cutoff>=s.profile.openingDate?s.profile.opening:0,periodCash=cutoff>=s.profile.openingDate?s.profile.cash:0;
- for(const t of s.transactions){const delta=t.type==='income'?t.amount:-t.amount;if(t.account==='bank')bank+=delta;else cash+=delta;if(t.type==='transfer'){if(t.account==='bank')cash+=t.amount;else bank+=t.amount;}if(t.date<=cutoff){if(t.account==='bank')periodBank+=delta;else periodCash+=delta;if(t.type==='transfer'){if(t.account==='bank')periodCash+=t.amount;else periodBank+=t.amount;}}}
+ for(const t of s.transactions){
+  // The opening balance already includes activity before its start date.
+  if(t.date<s.profile.openingDate)continue;
+  const delta=t.type==='income'?t.amount:-t.amount;
+  if(t.account==='bank')bank+=delta;else cash+=delta;
+  if(t.type==='transfer'){if(t.account==='bank')cash+=t.amount;else bank+=t.amount;}
+  if(t.date<=cutoff){
+   if(t.account==='bank')periodBank+=delta;else periodCash+=delta;
+   if(t.type==='transfer'){if(t.account==='bank')periodCash+=t.amount;else periodBank+=t.amount;}
+  }
+ }
  return{tx,expenses,income,spent,bank:round(bank),cash:round(cash),balance:round(bank+cash),periodBank:round(periodBank),periodCash:round(periodCash),periodBalance:round(periodBank+periodCash),daily:sum(s.transactions.filter(t=>t.type==='expense'&&t.date===today()).map(t=>t.amount)),group:expenses.reduce((a,t)=>(a[t.category]=round((a[t.category]||0)+t.amount),a),Object.create(null))};
 }
 function toast(msg){const el=$('#toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',4000);}
@@ -98,7 +124,7 @@ const metric=(label,val,caption,cls='')=>`<div class="card ${cls}"><div class="m
 function progress(value,max){let pc=max?value/max*100:value>0?101:0;return `<div class="bar ${pc>100?'over':''}" role="progressbar" aria-valuenow="${Math.min(100,Math.round(pc))}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.min(100,Math.max(0,pc))}%"></span></div>`;}
 function heading(title,sub='',action=''){return `<div class="sectionhead"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${action}</div>`;}
 function sorted(tx){return [...tx].reverse().sort((a,b)=>b.date.localeCompare(a.date));}
-function table(tx,actions=true,includeDate=true){return tx.length?`<div class="tablewrap"><table><thead><tr><th>Description</th>${includeDate?'<th>Date</th>':''}<th>Category</th><th>Method</th><th>Amount</th>${actions?'<th>Actions</th>':''}</tr></thead><tbody>${tx.map(t=>`<tr><td><strong>${esc(t.description)}</strong><div class="muted">${esc(t.account)}${t.type==='transfer'?' → '+(t.account==='bank'?'cash':'bank'):''}</div></td>${includeDate?`<td>${esc(t.date)}</td>`:''}<td><span class="tag">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="${t.type==='expense'?'negative':t.type==='income'?'positive':''}"><strong>${t.type==='expense'?'−':t.type==='income'?'+':''}${money(t.amount)}</strong></td>${actions?`<td><button class="iconbtn" data-action="edit-transaction" data-id="${esc(t.id)}">Edit</button> <button class="iconbtn negative" data-action="delete-transaction" data-id="${esc(t.id)}">Delete</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No transactions to display.</div>';}function budgetRows(s){const list=state.budgets.filter(b=>b.month===month);return list.length?list.map(b=>{const used=b.category==='All expenses'?s.spent:(s.group[b.category]||0);return `<div class="budgetrow"><div class="lineitem"><strong>${esc(b.name)}</strong><small>${money(used)} / ${money(b.amount)}</small></div>${progress(used,b.amount)}<div class="lineitem"><small class="${used>b.amount?'negative':''}">${used>b.amount?money(used-b.amount)+' over':money(b.amount-used)+' left'}</small><small>${Math.round(used/b.amount*100)}%</small></div></div>`}).join(''):'<div class="empty">No budgets for this month.</div>';}
+function table(tx,actions=true,includeDate=true){return tx.length?`<div class="tablewrap"><table><thead><tr><th>Description</th>${includeDate?'<th>Date</th>':''}<th>Category</th><th>Method</th><th>Amount</th>${actions?'<th>Actions</th>':''}</tr></thead><tbody>${tx.map(t=>`<tr><td><strong>${esc(t.description)}</strong><div class="muted">${esc(t.account)}${!includeDate?recordedTime(t):''}${t.type==='transfer'?' → '+(t.account==='bank'?'cash':'bank'):''}</div></td>${includeDate?`<td>${esc(t.date)}${recordedTime(t)}</td>`:''}<td><span class="tag">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="${t.type==='expense'?'negative':t.type==='income'?'positive':''}"><strong>${t.type==='expense'?'−':t.type==='income'?'+':''}${money(t.amount)}</strong></td>${actions?`<td><button class="iconbtn" data-action="edit-transaction" data-id="${esc(t.id)}">Edit</button> <button class="iconbtn negative" data-action="delete-transaction" data-id="${esc(t.id)}">Delete</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No transactions to display.</div>';}function budgetRows(s){const list=state.budgets.filter(b=>b.month===month);return list.length?list.map(b=>{const used=b.category==='All expenses'?s.spent:(s.group[b.category]||0);return `<div class="budgetrow"><div class="lineitem"><strong>${esc(b.name)}</strong><small>${money(used)} / ${money(b.amount)}</small></div>${progress(used,b.amount)}<div class="lineitem"><small class="${used>b.amount?'negative':''}">${used>b.amount?money(used-b.amount)+' over':money(b.amount-used)+' left'}</small><small>${Math.round(used/b.amount*100)}%</small></div></div>`}).join(''):'<div class="empty">No budgets for this month.</div>';}
 function dashboard(s){
  const currentMonth=today().slice(0,7),year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7)),monthDate=new Date(year,monthNumber-1,1),monthLabel=monthDate.toLocaleDateString('en-IN',{month:'long',year:'numeric'}),future=month>currentMonth,past=month<currentMonth;
  if(future)return `<section class="card">${heading('Month has not started yet',monthLabel+' begins on '+monthDate.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})+'.')}<p>No expenses or transactions are available for this month yet.</p><button type="button" data-action="jump-current-month">Return to current month</button></section>`;
@@ -106,8 +132,10 @@ function dashboard(s){
  const p=state.profile,dailyPlan=adaptiveDailyBudget(s),days=new Date(year,monthNumber,0).getDate(),daily=Array.from({length:days},(_,i)=>sum(s.expenses.filter(t=>Number(t.date.slice(8))===i+1).map(t=>t.amount))),max=Math.max(1,...daily),groups=Object.entries(s.group).sort((a,b)=>b[1]-a[1]);let offset=0;const gradient=groups.map(([k,v],i)=>{const prev=offset;offset+=s.spent?v/s.spent*100:0;return `${colors[i%colors.length]} ${prev}% ${offset}%`}).join(',');
  const chart=`<div class="chart" aria-label="Daily expense chart">${daily.map((v,i)=>{const date=`${month}-${String(i+1).padStart(2,'0')}`;return `<button type="button" class="chartcol daybar" data-daily-date="${date}" title="Day ${i+1}: ${money(v)} · click to view expenses" aria-label="Show expenses for ${date}, ${money(v)}" aria-pressed="false"><span style="height:${v/max*100}%;opacity:${v?'.85':'.15'}"></span></button>`}).join('')}</div><div class="chartlabels"><span>1</span><span>15</span><span>${days}</span></div><div id="dailyDetail" class="daily-detail hidden" aria-live="polite"></div>`;
  const dailySection=past?`<section class="card">${heading('Daily spending',monthLabel+' · select a bar to view expenses')}${chart}</section>`:`<section class="card">${heading('Adaptive daily budget','Uses your balance after savings reserve; overspending lowers the allowance for the remaining days.')}<div class="metric">${money(s.daily)} <small class="muted" style="font-size:13px;font-weight:500">/ ${money(dailyPlan.todayLimit)} today</small></div>${progress(s.daily,dailyPlan.todayLimit)}<div class="lineitem"><small>${dailyPlan.remainingToday<0?money(-dailyPlan.remainingToday)+' over today':money(dailyPlan.remainingToday)+' left today'}</small><small>${dailyPlan.daysAfterToday?money(dailyPlan.perDayAfterToday)+' / day for '+dailyPlan.daysAfterToday+' days':'Last day of this month'}</small></div><p class="muted">${money(dailyPlan.available)} spendable after ${money(dailyPlan.reserve)} monthly savings reserve.</p>${chart}</section>`;
- const balanceLabel=past?'Month-end balance':'Available balance',balanceValue=past?s.periodBalance:s.balance,balanceCaption=past?`Bank ${money(s.periodBank)} · Cash ${money(s.periodCash)}`:`Bank ${money(s.bank)} · Cash ${money(s.cash)}`;
- return `<div class="cards">${metric(balanceLabel,money(balanceValue),balanceCaption,'hero')}${metric('Income this month',money(s.income),`Planned ${money(p.monthlyIncome)}`)}${metric('Expenses this month',money(s.spent),'Recorded transactions only')}${metric('Net cash flow',money(s.income-s.spent),'Income minus expenses')}</div><div class="grid2"><section class="card">${heading('Spending breakdown',monthLabel+' · expenses only')}<div class="ringwrap"><div class="ring" style="background:${gradient?'conic-gradient('+gradient+')':'var(--line)'}"><div class="ringinner"><strong>${money(s.spent)}</strong><small>Total spent</small></div></div><div class="legend">${groups.length?groups.map(([k,v],i)=>`<div class="lineitem"><span><i class="dot" style="background:${colors[i%colors.length]}"></i>${esc(k)}</span><strong>${money(v)}</strong></div>`).join(''):'<p>No expenses recorded.</p>'}</div></div></section>${dailySection}</div><div class="grid2"><section class="card">${heading('Monthly budgets',monthLabel+' · spending limits','<button data-action="nav-budgets">Manage</button>')}${budgetRows(s)}</section><section class="card">${heading('Savings goals','Manually tracked allocations','<button data-action="nav-goals">Manage</button>')}${state.goals.length?state.goals.slice(0,3).map(g=>`<div class="budgetrow"><div class="lineitem"><strong>${esc(g.name)}</strong><small>${money(g.saved)} / ${money(g.target)}</small></div>${progress(g.saved,g.target)}</div>`).join(''):'<div class="empty">Create a savings goal to get started.</div>'}<p>Monthly savings target: <strong>${money(p.savingsTarget)}</strong></p></section></div><section class="card">${heading('Recent transactions',monthLabel,'<button data-action="nav-transactions">View all</button>')}${table(sorted(s.tx).slice(0,6),false)}</section>`;
+ const beforeOpening=past&&month<p.openingDate.slice(0,7);
+ const balanceLabel=past?'Month-end balance':'Available balance',balanceValue=past?s.periodBalance:s.balance;
+ const balanceCaption=beforeOpening?'Before your opening date':past?`Bank ${money(s.periodBank)} · Cash ${money(s.periodCash)}`:`Bank ${money(s.bank)} · Cash ${money(s.cash)}`;
+ return `<div class="cards">${metric(balanceLabel,beforeOpening?'—':money(balanceValue),balanceCaption,'hero')}${metric('Income this month',money(s.income),`Planned ${money(p.monthlyIncome)}`)}${metric('Expenses this month',money(s.spent),'Recorded transactions only')}${metric('Net cash flow',money(s.income-s.spent),'Income minus expenses')}</div><div class="grid2"><section class="card">${heading('Spending breakdown',monthLabel+' · expenses only')}<div class="ringwrap"><div class="ring" style="background:${gradient?'conic-gradient('+gradient+')':'var(--line)'}"><div class="ringinner"><strong>${money(s.spent)}</strong><small>Total spent</small></div></div><div class="legend">${groups.length?groups.map(([k,v],i)=>`<div class="lineitem"><span><i class="dot" style="background:${colors[i%colors.length]}"></i>${esc(k)}</span><strong>${money(v)}</strong></div>`).join(''):'<p>No expenses recorded.</p>'}</div></div></section>${dailySection}</div><div class="grid2"><section class="card">${heading('Monthly budgets',monthLabel+' · spending limits','<button data-action="nav-budgets">Manage</button>')}${budgetRows(s)}</section><section class="card">${heading('Savings goals','Manually tracked allocations','<button data-action="nav-goals">Manage</button>')}${state.goals.length?state.goals.slice(0,3).map(g=>`<div class="budgetrow"><div class="lineitem"><strong>${esc(g.name)}</strong><small>${money(g.saved)} / ${money(g.target)}</small></div>${progress(g.saved,g.target)}</div>`).join(''):'<div class="empty">Create a savings goal to get started.</div>'}<p>Monthly savings target: <strong>${money(p.savingsTarget)}</strong></p></section></div><section class="card">${heading('Recent transactions',monthLabel,'<button data-action="nav-transactions">View all</button>')}${table(sorted(s.tx).slice(0,6),false)}</section>`;
 }
 function reports(){
  const toolbar=`<div class="reporttoolbar"><div class="reporttabs" role="group" aria-label="Report period"><button type="button" data-action="report-month" class="${reportMode==='month'?'selected':''}" aria-pressed="${reportMode==='month'}">Monthly</button><button type="button" data-action="report-year" class="${reportMode==='year'?'selected':''}" aria-pressed="${reportMode==='year'}">Yearly</button></div>${reportMode==='year'?`<div class="periodnav"><button type="button" data-action="year-prev" aria-label="Previous year">‹</button><input id="reportYear" type="number" min="2000" max="2100" value="${reportYear}" aria-label="Report year"><button type="button" data-action="year-next" aria-label="Next year">›</button></div>`:''}</div>`;
@@ -127,7 +155,7 @@ function settings(){
  let panel;
  if(settingsTab==='theme')panel=`<section class="card settings-panel">${heading('Theme','Choose how Money Manager by MW looks on this device.')}<div class="theme-choices" role="group" aria-label="Color theme"><button type="button" data-action="theme-choice" data-theme="light" aria-pressed="${document.documentElement.dataset.theme==='light'}" class="theme-choice ${document.documentElement.dataset.theme==='light'?'selected':''}"><span aria-hidden="true">☼</span><strong>Light</strong><small>White and pale sage</small></button><button type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${document.documentElement.dataset.theme==='dark'}" class="theme-choice ${document.documentElement.dataset.theme==='dark'?'selected':''}"><span aria-hidden="true">◐</span><strong>Dark</strong><small>Deep green glass</small></button></div></section>`;
  else if(settingsTab==='privacy')panel=`<section class="card stack settings-panel">${heading('Data & privacy')}<p><strong>Private account</strong> · ${esc(user?.email||'Signed in')}</p><p>${cloud?'Your records are stored in your authenticated Supabase workspace.':'Your records stay in this browser’s local storage. This is not an authenticated or encrypted vault.'}</p><button data-action="sign-out">Sign out</button><button data-action="backup">Download JSON backup</button><button data-action="import">Import JSON backup</button><button data-action="csv">Export all transactions CSV</button><p>Import replaces your current workspace. Keep backups private; they contain financial data.</p><button class="negative" data-action="reset">Clear workspace</button></section>`;
- else panel=`<section class="card settings-panel">${heading('Financial profile','Opening balances are a baseline, not income.')}<form id="profileForm" class="stack"><div class="profile-photo-row"><div id="profileAvatarPreview" class="profile-photo">${p.avatar?`<img src="${esc(p.avatar)}" alt="Profile picture">`:esc((p.name||user?.email||'MW').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div><div class="profile-photo-controls"><strong>Profile picture</strong><small class="muted">JPEG, PNG, or WebP · crop, zoom, and rotate before saving</small><input id="profilePicture" class="hidden" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" data-action="choose-avatar">Choose picture</button>${p.avatar?'<button type="button" data-action="remove-avatar" class="iconbtn negative">Remove picture</button>':''}</div></div><label>Name<input name="name" maxlength="120" value="${esc(p.name)}"></label><div class="formgrid"><label>Opening bank balance<input name="opening" type="number" step="0.01" required value="${p.opening}"></label><label>Opening cash<input name="cash" type="number" min="0" step="0.01" required value="${p.cash}"></label><label class="wide">Opening date<input name="openingDate" type="date" max="${today()}" required value="${p.openingDate}"></label>${[['monthlyIncome','Monthly income plan'],['fixed','Fixed expenses plan'],['dailyBudget','Daily cap (₹; 0 = none)'],['savingsTarget','Monthly savings reserve']].map(([k,l])=>`<label>${l}<input name="${k}" type="number" min="0" step="0.01" required value="${p[k]}"></label>`).join('')}</div><p class="muted">Daily allowance recalculates from your current balance after the monthly savings reserve, then adjusts the remaining daily amount after spending. The optional daily cap limits the calculated amount.</p><button type="submit" class="primary">Save profile</button></form></section>`;
+ else panel=`<section class="card settings-panel">${heading('Financial profile','Expenses before the opening date count toward spending only. Only transactions from the opening date onward change your balance.')}<form id="profileForm" class="stack"><div class="profile-photo-row"><div id="profileAvatarPreview" class="profile-photo">${p.avatar?`<img src="${esc(p.avatar)}" alt="Profile picture">`:esc((p.name||user?.email||'MW').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div><div class="profile-photo-controls"><strong>Profile picture</strong><small class="muted">JPEG, PNG, or WebP · crop, zoom, and rotate before saving</small><input id="profilePicture" class="hidden" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" data-action="choose-avatar">Choose picture</button>${p.avatar?'<button type="button" data-action="remove-avatar" class="iconbtn negative">Remove picture</button>':''}</div></div><label>Name<input name="name" maxlength="120" value="${esc(p.name)}"></label><div class="formgrid"><label>Opening bank balance<input name="opening" type="number" step="0.01" required value="${p.opening}"></label><label>Opening cash<input name="cash" type="number" min="0" step="0.01" required value="${p.cash}"></label><label class="wide">Opening date<input name="openingDate" type="date" max="${today()}" required value="${p.openingDate}"></label>${[['monthlyIncome','Monthly income plan'],['fixed','Fixed expenses plan'],['dailyBudget','Daily cap (₹; 0 = none)'],['savingsTarget','Monthly savings reserve']].map(([k,l])=>`<label>${l}<input name="${k}" type="number" min="0" step="0.01" required value="${p[k]}"></label>`).join('')}</div><p class="muted">Daily allowance recalculates from your current balance after the monthly savings reserve, then adjusts the remaining daily amount after spending. The optional daily cap limits the calculated amount.</p><button type="submit" class="primary">Save profile</button></form></section>`;
  return `<div class="settings-layout">${settingsNav}<div class="settings-content">${panel}</div></div>`;
 }
 function render(){
@@ -159,23 +187,104 @@ function edit(kind,id){
   $('#dialogTitle').textContent=`${id?'Edit':'Add'} ${t.type}`;$('#dialogSave').textContent=id?'Save changes':`Save ${t.type}`;
   const typeButtons=['expense','income','transfer'].map(type=>`<button type="button" class="transaction-type ${t.type===type?'selected':''}" data-transaction-type="${type}" aria-pressed="${t.type===type}">${type[0].toUpperCase()+type.slice(1)}</button>`).join('');
   const categorySelect=selectField('Category','category',[...new Set([...categories,'Income','Transfer',t.category])],t.category);
-  html=`<div class="transaction-entry"><div class="transaction-types" role="group" aria-label="Transaction type">${typeButtons}</div><input type="hidden" name="type" value="${esc(t.type)}"><label class="amount-entry"><span>AMOUNT · INR</span><span class="amount-display"><b>₹</b><input id="transactionAmount" name="amount" type="number" value="${esc(t.amount)}" ${pos} inputmode="decimal" placeholder="0.00" aria-label="Amount in rupees"></span></label><div class="formgrid transaction-details"><div class="wide">${field('Description','description','text',t.description,'required maxlength="120" placeholder="What was this for?"')}</div>${field('Date','date','date',t.date,`required min="${state.profile.openingDate}" max="${today()}"`)}<div id="categoryWrap" class="category-wrap ${t.type==='expense'?'':'hidden'}">${categorySelect}</div>${selectField('Payment method','method',methods,t.method)}${selectField('Account','account',['bank','cash'],t.account)}</div><p id="transferNote" class="transfer-note ${t.type==='transfer'?'':'hidden'}">Transfers move money between bank and cash without counting as income or expense.</p></div>`;
+  html=`<div class="transaction-entry"><div class="transaction-types" role="group" aria-label="Transaction type">${typeButtons}</div><input type="hidden" name="type" value="${esc(t.type)}"><label class="amount-entry"><span>AMOUNT · INR</span><span class="amount-display"><b>₹</b><input id="transactionAmount" name="amount" type="number" value="${esc(t.amount)}" ${pos} inputmode="decimal" placeholder="0.00" aria-label="Amount in rupees"></span></label><div class="formgrid transaction-details"><div class="wide">${field('Description','description','text',t.description,'required maxlength="120" placeholder="What was this for?"')}</div>
+   <div class="wide transaction-date">
+    <label for="transactionDate">Choose date</label>
+    <div class="date-controls">
+     <button type="button" data-date-offset="0">Today</button>
+     <button type="button" data-date-offset="-1">Yesterday</button>
+     <input id="transactionDate" type="date" name="date" value="${esc(t.date)}" required max="${today()}" aria-describedby="dateNote">
+    </div>
+    <p id="dateNote" class="date-note hidden" role="status"></p>
+   </div>
+   <div id="categoryWrap" class="wide category-wrap ${t.type==='expense'?'':'hidden'}">${categorySelect}</div>${selectField('Payment method','method',methods,t.method)}${selectField('Account','account',['bank','cash'],t.account)}</div><p id="transferNote" class="transfer-note ${t.type==='transfer'?'':'hidden'}">Transfers move money between bank and cash without counting as income or expense.</p></div>`;
  }else if(kind==='budget'){const b=entity||{name:'',amount:'',category:'All expenses',month};html=`<div class="formgrid"><div class="wide">${field('Budget name','name','text',b.name,'required maxlength="120"')}</div>${field('Limit (₹)','amount','number',b.amount,pos)}${field('Month','month','month',b.month,'required')}<div class="wide">${selectField('Category','category',[...new Set(['All expenses',...categories,b.category])],b.category)}</div></div>`;
  }else if(kind==='goal'){const g=entity||{name:'',target:'',saved:0,date:''};html=`<div class="formgrid"><div class="wide">${field('Goal name','name','text',g.name,'required maxlength="120"')}</div>${field('Target (₹)','target','number',g.target,pos)}${field('Already saved (₹)','saved','number',g.saved,'min="0" step="0.01" required')}${field('Target date (optional)','date','date',g.date||'')}</div>`;
  }else if(kind==='contribute'){html=`<div class="stack"><p>${esc(entity.name)} · ${money(entity.saved)} saved</p>${field('Amount to allocate (₹)','amount','number','',pos)}</div>`;}
  $('#fields').innerHTML=html;
  if(kind==='transaction'){
   const type=$('#fields input[name=type]'),method=$('#fields select[name=method]'),account=$('#fields select[name=account]'),cat=$('#fields select[name=category]');
-  const setType=value=>{type.value=value;$$('#fields [data-transaction-type]').forEach(button=>{const active=button.dataset.transactionType===value;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));});if(value==='expense'){if(cat.value==='Income'||cat.value==='Transfer')cat.value=categories[0];$('#categoryWrap').classList.remove('hidden');if(method.value==='Bank transfer')method.value='UPI';}else{cat.value=value==='income'?'Income':'Transfer';$('#categoryWrap').classList.add('hidden');}if(value==='transfer'){method.value='Bank transfer';$('#transferNote').classList.remove('hidden');}else{$('#transferNote').classList.add('hidden');if(account.value==='cash'&&method.value!=='Cash')method.value='Cash';if(account.value==='bank'&&method.value==='Cash')method.value='UPI';}$('#dialogTitle').textContent=`${id?'Edit':'Add'} ${value}`;$('#dialogSave').textContent=id?'Save changes':`Save ${value}`;};
+  const dateInput=$('#transactionDate'),dateNote=$('#dateNote');
+  const shortcuts=$$('#fields [data-date-offset]');
+  const syncDate=()=>{
+   const expense=type.value==='expense';
+   dateInput.min=expense?'':state.profile.openingDate;
+   dateInput.max=today();
+   for(const button of shortcuts){
+    const day=localDate(Number(button.dataset.dateOffset));
+    button.disabled=day<dateInput.min;
+    button.setAttribute('aria-pressed',String(dateInput.value===day));
+   }
+   const beforeOpening=dateInput.value&&dateInput.value<state.profile.openingDate;
+   dateNote.classList.toggle('hidden',!beforeOpening);
+   dateNote.textContent=beforeOpening?(expense
+    ?`This expense predates your opening balance (${state.profile.openingDate}). It will count toward spending without changing your balance.`
+    :`Choose a date on or after ${state.profile.openingDate} for this ${type.value}.`):'';
+  };
+  for(const button of shortcuts)button.onclick=()=>{
+   dateInput.value=localDate(Number(button.dataset.dateOffset));
+   syncDate();
+  };
+  dateInput.oninput=dateInput.onchange=syncDate;
+  syncDate();
+  const setType=value=>{type.value=value;syncDate();$$('#fields [data-transaction-type]').forEach(button=>{const active=button.dataset.transactionType===value;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));});if(value==='expense'){if(cat.value==='Income'||cat.value==='Transfer')cat.value=categories[0];$('#categoryWrap').classList.remove('hidden');if(method.value==='Bank transfer')method.value='UPI';}else{cat.value=value==='income'?'Income':'Transfer';$('#categoryWrap').classList.add('hidden');}if(value==='transfer'){method.value='Bank transfer';$('#transferNote').classList.remove('hidden');}else{$('#transferNote').classList.add('hidden');if(account.value==='cash'&&method.value!=='Cash')method.value='Cash';if(account.value==='bank'&&method.value==='Cash')method.value='UPI';}$('#dialogTitle').textContent=`${id?'Edit':'Add'} ${value}`;$('#dialogSave').textContent=id?'Save changes':`Save ${value}`;};
   $$('#fields [data-transaction-type]').forEach(button=>button.onclick=()=>setType(button.dataset.transactionType));
   method.onchange=()=>{if(type.value!=='transfer')account.value=method.value==='Cash'?'cash':'bank';};account.onchange=()=>{if(type.value!=='transfer'){if(account.value==='cash')method.value='Cash';else if(method.value==='Cash')method.value='UPI';}};
  }
  $('#editor').showModal();
 }
 $$('#editor .close').forEach(x=>x.onclick=()=>$('#editor').close());
-$('#editForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),{kind,id}=currentEditor;const val=k=>String(f.get(k)||'').trim(),num=k=>round(f.get(k));const newId=id||uid();const ok=await commit(n=>{let item,list;if(kind==='transaction'){item={id:newId,type:val('type'),description:val('description'),amount:num('amount'),date:val('date'),category:val('type')==='income'?'Income':val('type')==='transfer'?'Transfer':val('category'),method:val('method'),account:val('account')};list=n.transactions;}else if(kind==='budget'){item={id:newId,name:val('name'),amount:num('amount'),month:val('month'),category:val('category')};list=n.budgets;}else if(kind==='goal'){item={id:newId,name:val('name'),target:num('target'),saved:num('saved'),date:val('date')};list=n.goals;}else {const g=n.goals.find(x=>x.id===id);g.saved=round(g.saved+num('amount'));return;}const i=list.findIndex(x=>x.id===newId);if(i<0)list.push(item);else list[i]=item;},'Saved successfully');if(ok)$('#editor').close();};
+function revealTransaction(date,id){
+ month=date.slice(0,7);
+ reportYear=Number(date.slice(0,4));
+ $('#month').value=month;
+ filters={search:'',type:'all',category:'all'};
+ navigate('transactions');
+ const row=$$('#ledger [data-action="edit-transaction"]').find(button=>button.dataset.id===id)?.closest('tr');
+ if(row){
+  row.classList.add('saved-transaction');
+  row.scrollIntoView({block:'center',inline:'nearest'});
+ }
+}
+$('#editForm').onsubmit=async e=>{
+ e.preventDefault();
+ const f=new FormData(e.target),{kind,id}=currentEditor;
+ const val=k=>String(f.get(k)||'').trim(),num=k=>round(f.get(k));
+ const newId=id||uid();
+ const expense=kind==='transaction'&&val('type')==='expense';
+ const date=val('date');
+ const dateChanged=expense&&(!id||state.transactions.find(t=>t.id===id)?.date!==date);
+ const showSaved=dateChanged&&(date<today()||date.slice(0,7)!==month);
+ const ok=await commit(n=>{
+  let item,list;
+  if(kind==='transaction'){
+   item={id:newId,type:val('type'),description:val('description'),amount:num('amount'),date,category:val('type')==='income'?'Income':val('type')==='transfer'?'Transfer':val('category'),method:val('method'),account:val('account')};
+   list=n.transactions;
+  }else if(kind==='budget'){
+   item={id:newId,name:val('name'),amount:num('amount'),month:val('month'),category:val('category')};
+   list=n.budgets;
+  }else if(kind==='goal'){
+   item={id:newId,name:val('name'),target:num('target'),saved:num('saved'),date};
+   list=n.goals;
+  }else{
+   const g=n.goals.find(x=>x.id===id);
+   g.saved=round(g.saved+num('amount'));
+   return;
+  }
+  const i=list.findIndex(x=>x.id===newId);
+  if(kind==='transaction'){
+   if(i<0)item.createdAt=new Date().toISOString();
+   else if(list[i].createdAt)item.createdAt=list[i].createdAt;
+  }
+  if(i<0)list.push(item);else list[i]=item;
+ },showSaved?`Expense saved for ${date}`:'Saved successfully');
+ if(ok){
+  $('#editor').close();
+  if(showSaved)revealTransaction(date,newId);
+ }
+};
 function download(name,body,type){const u=URL.createObjectURL(new Blob([body],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
-function csv(){const quote=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const keys=['date','type','description','category','method','account','amount'];download('money-manager-by-mw-transactions.csv','\ufeff'+[keys.join(','),...sorted(state.transactions).map(t=>keys.map(k=>k==='amount'?t[k]:quote(t[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8');}
+function csv(){const quote=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';const keys=['date','createdAt','type','description','category','method','account','amount'];download('money-manager-by-mw-transactions.csv','\ufeff'+[keys.join(','),...sorted(state.transactions).map(t=>keys.map(k=>k==='amount'?t[k]:quote(t[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8');}
 function showDailyExpenses(date){const expenses=sorted(state.transactions.filter(t=>t.type==='expense'&&t.date===date)),total=sum(expenses.map(t=>t.amount)),label=new Date(`${date}T00:00:00`).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),panel=$('#dailyDetail');if(!panel)return;panel.innerHTML=`<div class="daily-detail-heading"><strong>Expenses · ${esc(label)}</strong><span>${money(total)} · ${expenses.length} ${expenses.length===1?'expense':'expenses'}</span></div>${expenses.length?table(expenses,false,false):'<div class="empty">No expenses recorded on this day.</div>'}`;panel.classList.remove('hidden');}
 $('#content').onclick=async e=>{const dayBar=e.target.closest('[data-daily-date]');if(dayBar){$$('.daybar').forEach(bar=>bar.setAttribute('aria-pressed',String(bar===dayBar)));showDailyExpenses(dayBar.dataset.dailyDate);return;}const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==='sign-out'){if(busy){toast('Please finish saving first.');return;}const result=await db.auth.signOut();if(result.error)toast(result.error.message);return;}if(a==='dashboard-add-expense')return edit('transaction');if(a==='settings-section'){settingsTab=b.dataset.section;return render();}if(a==='theme-choice'){theme(b.dataset.theme);return render();}if(a==='jump-current-month'){month=today().slice(0,7);$('#month').value=month;return render();}if(a==='nav-budgets'||a==='nav-goals'){homeSection=a.slice(4);return render();}if(a.startsWith('nav-'))return navigate(a.slice(4));if(a.startsWith('add-'))return edit(a.slice(4));if(a.startsWith('edit-'))return edit(a.slice(5),id);if(a==='contribute')return edit(a,id);if(a.startsWith('delete-')){if(confirm('Delete this record?')){const key={transaction:'transactions',budget:'budgets',goal:'goals'}[a.slice(7)];await commit(n=>{n[key]=n[key].filter(x=>x.id!==id)},'Deleted');}return;}if(a==='csv')return csv();if(a==='backup')return download('money-manager-by-mw-backup.json',JSON.stringify(state,null,2),'application/json');if(a==='import'){ $('#importFile').click();return;}if(a==='reset'&&confirm('Permanently clear this workspace? Export a backup first.'))await commit(n=>Object.assign(n,blank()),'Workspace cleared');};
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>10e6)throw Error('Backup too large');const imported=validate(JSON.parse(await f.text()));if(confirm('Replace the current workspace with this backup?')){const ok=await commit(n=>Object.assign(n,imported),'Backup imported');if(ok&&state.transactions.length){month=sorted(state.transactions)[0].date.slice(0,7);$('#month').value=month;homeSection='overview';navigate('home');}}}catch(err){toast(err.message);}};

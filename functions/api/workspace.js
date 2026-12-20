@@ -32,6 +32,11 @@ function date(value) {
     new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 }
 
+function timestamp(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+}
+
 function amount(value, allowNegative = false) {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e10 &&
     (allowNegative || value >= 0) && Math.round((value + Number.EPSILON) * 100) / 100 === value;
@@ -59,8 +64,9 @@ function validWorkspace(value) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   if (!value.transactions.every(item => item && text(item.id, 120, true) && text(item.description, 120, true) &&
       TRANSACTION_TYPES.has(item.type) && amount(item.amount) && item.amount > 0 && date(item.date) &&
-      item.date >= profile.openingDate && item.date <= today && text(item.category) &&
-      METHODS.has(item.method) && ['bank', 'cash'].includes(item.account)) || !uniqueIds(value.transactions)) return false;
+      (item.type === 'expense' || item.date >= profile.openingDate) && item.date <= today && text(item.category) &&
+      METHODS.has(item.method) && ['bank', 'cash'].includes(item.account) &&
+      (item.createdAt === undefined || timestamp(item.createdAt))) || !uniqueIds(value.transactions)) return false;
   if (!value.budgets.every(item => item && text(item.id, 120, true) && text(item.name, 120, true) &&
       amount(item.amount) && item.amount > 0 && text(item.category) &&
       /^\d{4}-(0[1-9]|1[0-2])$/.test(item.month)) || !uniqueIds(value.budgets)) return false;

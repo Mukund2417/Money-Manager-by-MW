@@ -41,6 +41,21 @@ jobs:
           curl --fail --silent --show-error --location --max-time 20 --retry 5 --retry-delay 10 --retry-all-errors \
             https://money-manager-by-mw.pages.dev/ -o "$RUNNER_TEMP/money-manager-home.html"
           grep -q '<title>Money Manager by MW' "$RUNNER_TEMP/money-manager-home.html"
+          # Wait for the new assets to reach the production hostname.
+          for file in app.js palette.css; do
+            for attempt in {1..6}; do
+              if curl -fsS --max-time 15 "https://money-manager-by-mw.pages.dev/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/$file" &&
+                 cmp -s "dist/$file" "$RUNNER_TEMP/$file"; then
+                echo "Verified $file against the build"
+                break
+              fi
+              if [ "$attempt" = 6 ]; then
+                echo "::error::Production $file does not match this build"
+                exit 1
+              fi
+              sleep 8
+            done
+          done
           status=$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' \
             https://money-manager-by-mw.pages.dev/api/workspace)
           test "$status" = 401

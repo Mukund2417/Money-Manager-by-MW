@@ -438,6 +438,50 @@ html[data-theme=light] .amount-display {
   min-width: 0;
 }
 
+.transaction-date {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.date-controls {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 6px;
+}
+
+.date-controls button,
+.date-controls input {
+  min-height: 42px;
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.date-controls button[aria-pressed="true"] {
+  background: var(--accentbg);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.date-controls button:disabled {
+  cursor: default;
+}
+
+.date-note {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#ledger .saved-transaction {
+  background: var(--accentbg);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+@media (max-width: 374px) {
+  .date-controls {grid-template-columns: 1fr 1fr}
+  .date-controls input {grid-column: 1 / -1}
+}
+
 .transfer-note {
   padding: 10px 12px;
   color: var(--cyan);
@@ -1512,4 +1556,13 @@ html[data-theme="dark"] #appSidebar .sidebar-bottom button[data-action="sign-out
   color: #f2dada;
   background: rgba(207, 106, 106, .18);
   border-color: rgba(207, 106, 106, .55);
+}
+
+.transaction-time {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
 }

@@ -20,9 +20,10 @@ jobs:
           node --check site/config.js
           node --check functions/api/workspace.js
           node --check tests/worker.test.mjs
+          node --check tests/transaction-time.test.mjs
           node --check scripts/audit.mjs
-      - name: Run backend API tests
-        run: node --test tests/worker.test.mjs
+      - name: Run API and transaction tests
+        run: node --test tests/worker.test.mjs tests/transaction-time.test.mjs
       - name: Run static security audit
         run: node scripts/audit.mjs
       - name: Build and verify the public asset allowlist
