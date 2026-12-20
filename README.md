@@ -12,7 +12,7 @@ Money Manager by MW is a personal finance web app for recording transactions and
 - Track budgets and savings goals.
 - Get an adaptive daily spending allowance based on current balance, monthly savings reserve, and days remaining; overspending recalculates the allowance for future days.
 - Select any day on the spending chart to see that day's total and expense details.
-- Create an account and sign in with Supabase Auth.
+- Create an account with a full name, email address and password. Google sign-in is available when enabled in Supabase.
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Export or import a JSON workspace backup.
 - Use a floating Add expense button and a translucent glass interface in deep green, pale sage, and muted teal.
@@ -46,7 +46,7 @@ The app has no frontend package-install or bundling step. Wrangler is used to pr
 │   ├── audit.mjs                 # Static security checks
 │   └── build-public.ps1          # Builds the public dist/ directory
 ├── site/                         # Frontend source files and PWA assets
-├── tests/                        # Worker tests
+├── tests/                        # API, transaction and authentication tests
 └── wrangler.toml                 # Cloudflare Pages configuration
 ```
 
@@ -71,6 +71,18 @@ The app has no frontend package-install or bundling step. Wrangler is used to pr
 5. In Supabase Authentication URL Configuration, set the Site URL to `https://money-manager-by-mw.pages.dev` and allow `https://money-manager-by-mw.pages.dev/**`. Keep the old URL allowed while migrating existing email links.
 
 Use only a browser-safe publishable key in frontend configuration. Never put a database password, Supabase secret key, or service-role key in `site/`, GitHub, or a public build. The service-role key bypasses row-level security.
+
+Email sign-up stores the name in Supabase Auth as `full_name`. A new workspace uses this name or the name from Google. Existing profiles keep their saved names. When an email or password is incorrect, the app offers **Try again** and **Create account**. [Supabase returns the same error for both cases](https://supabase.com/docs/reference/javascript/auth-signinwithpassword) to keep account membership private.
+
+### Enable Google sign-in
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/clients/create), select the project for the app and configure the consent screen if prompted. Create an OAuth client of type **Web application** named **Money Manager by MW**.
+2. Set **Authorized JavaScript origins** to `https://money-manager-by-mw.pages.dev`.
+3. Under **Authorized redirect URIs**, enter the callback URL from [Supabase's Google provider settings](https://supabase.com/dashboard/project/nffhglqxumlzrfspvjng/auth/providers?provider=Google). This project uses `https://nffhglqxumlzrfspvjng.supabase.co/auth/v1/callback`. For another project, use its own callback URL.
+4. Enable Google in Supabase, enter the Google client ID and client secret there, and save. Keep the secret out of the frontend, source control and logs.
+5. Reload the app while signed out. Both account screens should show **Continue with Google**. Test the return to the app, the name in the sidebar and sign-out. If the provider is disabled or its settings cannot be loaded, email sign-in remains available.
+
+See the [Supabase Google sign-in guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) for consent screen and scope details.
 
 ### Run a local preview
 
@@ -152,7 +164,7 @@ node --check site/app.js
 node scripts/audit.mjs
 
 # Run the test suite
-node --test tests/worker.test.mjs
+node --test tests/worker.test.mjs tests/transaction-time.test.mjs tests/auth.test.mjs
 
 # Build the public site and list files in the output
 ./scripts/build-public.ps1

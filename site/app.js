@@ -68,20 +68,26 @@ function options(arr,selected){return arr.map(x=>`<option value="${esc(x)}" ${x=
 function theme(v){document.documentElement.dataset.theme=v;try{localStorage.setItem('finflow-theme',v)}catch{}}
 try{theme(localStorage.getItem('finflow-theme')||'light')}catch{theme('light')}
 
-function showApp(){if(!cloud||!user){showSetup('Sign in is required to view financial data.');return;}$('#auth').classList.add('hidden');$('#shell').classList.remove('hidden');$('#month').value=month;render();}
+function showApp(){if(!cloud||!user){showSetup('Sign in is required to view financial data.');return;}if($('#accountHelp').open)$('#accountHelp').close();$('#authForm').reset();$('#auth').classList.add('hidden');$('#shell').classList.remove('hidden');$('#month').value=month;render();}
 function showAuth(){ $('#shell').classList.add('hidden');$('#auth').classList.remove('hidden');}
 function showSetup(message){showAuth();$('#authForm').classList.add('hidden');$('#authMsg').textContent='';$('#setupMsg').textContent=message;$('#setupMsg').classList.remove('hidden');}
-let authMode='signin';
-function setAuthMode(mode){
+let authMode='signin',authPending=false,authRedirectFailed=false;
+function setAuthMode(mode,email=''){
  authMode=mode==='signup'?'signup':'signin';
  const signingUp=authMode==='signup',form=$('#authForm');
  form.reset();
+ form.elements.email.value=email;
+ $('#fullNameLabel').classList.toggle('hidden',!signingUp);
+ form.elements.fullName.disabled=!signingUp;
+ form.elements.fullName.required=signingUp;
  $('#authTitle').textContent=signingUp?'Create your account':'Welcome back';
- $('#authSubtitle').textContent=signingUp?'Create a private account to start your own finance workspace.':'Sign in to your private finance workspace. Each account has its own private financial records.';
+ $('#authSubtitle').textContent=signingUp?'Start tracking your spending in a private workspace.':'Sign in to your private finance workspace.';
  $('#authSubmit').textContent=signingUp?'Create account':'Sign in';
  $('#passwordCriteria').classList.toggle('hidden',!signingUp);
  $('#confirmPasswordLabel').classList.toggle('hidden',!signingUp);
+ form.elements.confirmPassword.disabled=!signingUp;
  form.elements.confirmPassword.required=signingUp;
+ form.elements.password.minLength=signingUp?8:1;
  form.elements.password.autocomplete=signingUp?'new-password':'current-password';
  $('#forgot').classList.toggle('hidden',signingUp);
  $('#authSwitchPrompt').textContent=signingUp?'Already have an account?':'New to Money Manager by MW?';
@@ -92,16 +98,69 @@ function setAuthMode(mode){
  $('#passwordToggle').setAttribute('aria-pressed','false');
  $('#authMsg').textContent='';
 }
-function showSignIn(){ $('#setupMsg').classList.add('hidden');$('#authForm').classList.remove('hidden');setAuthMode('signin');}
-async function apiRequest(method,body){if(!user)throw Error('Sign in again.');const {data,error}=await db.auth.getSession();if(error)throw Error('Your session could not be verified. Sign in again.');const token=data.session?.access_token;if(!token)throw Error('Your session expired. Sign in again.');const headers={Authorization:`Bearer ${token}`};if(body)headers['Content-Type']='application/json';let response;try{response=await fetch('/api/workspace',{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});}catch{throw Error('Cloud service is unavailable. Try again.');}let result;try{result=await response.json();}catch{throw Error('Cloud service returned an invalid response.');}if(!response.ok){if(response.status===409)throw Error('Another device changed your data. Reload the page before saving again.');throw Error(result?.error?.message||'Cloud request failed.');}return result;}
-async function loadCloud(){const r=await apiRequest('GET');revision=r.revision??null;state=r.data?validate(r.data):blank();}
+async function refreshGoogleProvider(){
+ // Only offer Google when this Supabase project can start the OAuth flow.
+ const option=$('#googleOption');
+ try{
+  const response=await fetch(new URL('/auth/v1/settings',cfg.supabaseUrl),{
+   headers:{apikey:cfg.supabaseKey},cache:'no-store',signal:AbortSignal.timeout(8000)
+  });
+  const enabled=response.ok&&(await response.json()).external?.google===true;
+  option.classList.toggle('hidden',!enabled);
+ }catch{option.classList.add('hidden');}
+}
+function showSignIn(){
+ $('#setupMsg').classList.add('hidden');
+ $('#authForm').classList.remove('hidden');
+ setAuthMode('signin');
+ if(authRedirectFailed){
+  $('#authMsg').textContent='Sign-in was cancelled or the link expired. Please try again.';
+  authRedirectFailed=false;
+ }
+ refreshGoogleProvider();
+}
+async function apiRequest(method,body){
+ if(!user?.id)throw Error('Sign in again.');
+ const accountId=user.id,epoch=authEpoch;
+ const {data,error}=await db.auth.getSession();
+ if(error)throw Error('Your session could not be verified. Sign in again.');
+ const token=data.session?.access_token;
+ if(!token)throw Error('Your session expired. Sign in again.');
+ if(epoch!==authEpoch||data.session.user?.id!==accountId)throw Error('Account changed. Sign in again.');
+ const headers={Authorization:`Bearer ${token}`};
+ if(body)headers['Content-Type']='application/json';
+ let response;
+ try{
+  response=await fetch('/api/workspace',{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ }catch{throw Error('Cloud service is unavailable. Try again.');}
+ let result;
+ try{result=await response.json();}catch{throw Error('Cloud service returned an invalid response.');}
+ if(!response.ok){
+  if(response.status===409)throw Error('Another device changed your data. Reload the page before saving again.');
+  throw Error(result?.error?.message||'Cloud request failed.');
+ }
+ return result;
+}
+function accountName(){
+ const metadata=user?.user_metadata;
+ const value=[metadata?.full_name,metadata?.name].find(name=>typeof name==='string'&&name.trim());
+ return value?.trim().slice(0,120)||'';
+}
+async function loadCloud(){
+ const epoch=authEpoch;
+ const r=await apiRequest('GET');
+ if(epoch!==authEpoch)return;
+ revision=r.revision??null;
+ state=r.data?validate(r.data):blank();
+ if(!r.data)state.profile.name=accountName();
+}
 async function persist(next){validate(next);if(!cloud||!user)throw Error('Sign in to save financial data.');
  const epoch=authEpoch,result=await apiRequest(revision===null?'POST':'PATCH',revision===null?{data:next}:{expectedRevision:revision,data:next});if(epoch!==authEpoch)throw Error('Account changed.');revision=result.revision;
 }
 async function commit(change,msg='Saved'){if(busy){toast('A save is already in progress.');return false;}busy=true;try{const next=copy(state);change(next);await persist(next);state=next;render();toast(msg);return true;}catch(e){toast(e.message||'Save failed.');return false;}finally{busy=false;}}
 function setSidebarOpen(open){const shell=$('#shell'),toggle=$('#sidebarToggle');shell.classList.toggle('sidebar-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');}
 function syncSidebar(){ $$('#appSidebar [data-view],#appSidebar [data-section]').forEach(b=>{const active=b.dataset.view?b.dataset.view===view&&(view!=='home'||homeSection==='overview'):view==='home'&&b.dataset.section===homeSection;b.classList.toggle('active',active);}); }
-function syncSidebarProfile(){const name=state.profile.name.trim()||user?.user_metadata?.full_name||user?.user_metadata?.name||user?.email?.split('@')[0]||'My account',email=user?.email||'Personal finance',avatars=[$('#sidebarAvatar'),$('#sidebarToggleAvatar')];$('#sidebarUserName').textContent=name;$('#sidebarUserEmail').textContent=email;const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'MW';for(const avatar of avatars){if(state.profile.avatar)avatar.innerHTML=`<img src="${esc(state.profile.avatar)}" alt="">`;else avatar.textContent=initials;}}
+function syncSidebarProfile(){const name=state.profile.name.trim()||accountName()||user?.email?.split('@')[0]||'My account',email=user?.email||'Personal finance',avatars=[$('#sidebarAvatar'),$('#sidebarToggleAvatar')];$('#sidebarUserName').textContent=name;$('#sidebarUserEmail').textContent=email;const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'MW';for(const avatar of avatars){if(state.profile.avatar)avatar.innerHTML=`<img src="${esc(state.profile.avatar)}" alt="">`;else avatar.textContent=initials;}}
 async function decodeAvatar(file){if(typeof createImageBitmap==='function'){const bitmap=await createImageBitmap(file);return{source:bitmap,width:bitmap.width,height:bitmap.height,close:()=>bitmap.close?.()};}const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('This image could not be opened.'));img.src=url;});return{source:img,width:img.naturalWidth,height:img.naturalHeight,close:()=>URL.revokeObjectURL(url)};}catch(error){URL.revokeObjectURL(url);throw error;}}
 async function openAvatarEditor(file){if(!/^image\/(?:jpeg|png|webp)$/.test(file.type))throw Error('Choose a JPEG, PNG, or WebP image.');if(file.size>5*1024*1024)throw Error('Choose an image smaller than 5 MB.');try{avatarBitmap=await decodeAvatar(file);}catch{throw Error('This image could not be opened. Choose a JPEG, PNG, or WebP file.');}avatarRotation=0;avatarZoom=1;avatarOffsetX=0;avatarOffsetY=0;$('#avatarZoom').value='1';drawAvatarCrop();$('#avatarEditor').showModal();}
 function drawAvatarCrop(){if(!avatarBitmap)return;const canvas=$('#avatarCropCanvas'),ctx=canvas.getContext('2d'),size=canvas.width,angle=avatarRotation*Math.PI/180,w=avatarBitmap.width,h=avatarBitmap.height,boundsW=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),boundsH=Math.abs(w*Math.sin(angle))+Math.abs(h*Math.cos(angle)),scale=Math.max(size/boundsW,size/boundsH)*avatarZoom,drawW=boundsW*scale,drawH=boundsH*scale,maxX=Math.max(0,(drawW-size)/2),maxY=Math.max(0,(drawH-size)/2);avatarOffsetX=Math.max(-maxX,Math.min(maxX,avatarOffsetX));avatarOffsetY=Math.max(-maxY,Math.min(maxY,avatarOffsetY));ctx.clearRect(0,0,size,size);ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.save();ctx.translate(size/2+avatarOffsetX,size/2+avatarOffsetY);ctx.rotate(angle);ctx.scale(scale,scale);ctx.drawImage(avatarBitmap.source,-w/2,-h/2,w,h);ctx.restore();}
@@ -289,11 +348,105 @@ function showDailyExpenses(date){const expenses=sorted(state.transactions.filter
 $('#content').onclick=async e=>{const dayBar=e.target.closest('[data-daily-date]');if(dayBar){$$('.daybar').forEach(bar=>bar.setAttribute('aria-pressed',String(bar===dayBar)));showDailyExpenses(dayBar.dataset.dailyDate);return;}const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(a==='sign-out'){if(busy){toast('Please finish saving first.');return;}const result=await db.auth.signOut();if(result.error)toast(result.error.message);return;}if(a==='dashboard-add-expense')return edit('transaction');if(a==='settings-section'){settingsTab=b.dataset.section;return render();}if(a==='theme-choice'){theme(b.dataset.theme);return render();}if(a==='jump-current-month'){month=today().slice(0,7);$('#month').value=month;return render();}if(a==='nav-budgets'||a==='nav-goals'){homeSection=a.slice(4);return render();}if(a.startsWith('nav-'))return navigate(a.slice(4));if(a.startsWith('add-'))return edit(a.slice(4));if(a.startsWith('edit-'))return edit(a.slice(5),id);if(a==='contribute')return edit(a,id);if(a.startsWith('delete-')){if(confirm('Delete this record?')){const key={transaction:'transactions',budget:'budgets',goal:'goals'}[a.slice(7)];await commit(n=>{n[key]=n[key].filter(x=>x.id!==id)},'Deleted');}return;}if(a==='csv')return csv();if(a==='backup')return download('money-manager-by-mw-backup.json',JSON.stringify(state,null,2),'application/json');if(a==='import'){ $('#importFile').click();return;}if(a==='reset'&&confirm('Permanently clear this workspace? Export a backup first.'))await commit(n=>Object.assign(n,blank()),'Workspace cleared');};
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>10e6)throw Error('Backup too large');const imported=validate(JSON.parse(await f.text()));if(confirm('Replace the current workspace with this backup?')){const ok=await commit(n=>Object.assign(n,imported),'Backup imported');if(ok&&state.transactions.length){month=sorted(state.transactions)[0].date.slice(0,7);$('#month').value=month;homeSection='overview';navigate('home');}}}catch(err){toast(err.message);}};
 $('#content').addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.dataset.action==='choose-avatar')$('#profilePicture').click();if(b.dataset.action==='remove-avatar'&&confirm('Remove your profile picture?'))await commit(n=>{n.profile.avatar='';},'Profile picture removed');});
-async function authAction(action){if(!db){$('#authMsg').textContent='Secure sign-in is not configured.';return;}const f=$('#authForm');if(action==='reset'){if(!f.elements.email.reportValidity())return;}else if(!f.reportValidity())return;const email=f.elements.email.value,password=f.elements.password.value;if(action==='signup'&&password!==f.elements.confirmPassword.value){$('#authMsg').textContent='Passwords do not match.';return;}$('#authMsg').textContent='Working…';try{let r;if(action==='signin')r=await db.auth.signInWithPassword({email,password});else if(action==='signup')r=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});else r=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;$('#authMsg').textContent=action==='signup'&&!r.data.session?'Check your email to confirm your account.':action==='reset'?'Check your email for a password reset link.':'Signed in.';}catch(e){$('#authMsg').textContent=e.message;}}
-$('#authForm').onsubmit=e=>{e.preventDefault();authAction(authMode)};$('#authSwitch').onclick=()=>setAuthMode(authMode==='signin'?'signup':'signin');$('#passwordToggle').onclick=()=>{const field=$('#passwordField'),visible=field.type==='password';field.type=visible?'text':'password';$('#passwordToggle').textContent=visible?'Hide':'Show';$('#passwordToggle').setAttribute('aria-label',visible?'Hide password':'Show password');$('#passwordToggle').setAttribute('aria-pressed',String(visible));};$('#forgot').onclick=()=>authAction('reset');
+function setAuthPending(pending){
+ authPending=pending;
+ $('#authForm').setAttribute('aria-busy',String(pending));
+ for(const button of $$('#authForm button'))button.disabled=pending;
+}
+function changeAuthMode(mode){
+ const form=$('#authForm');
+ setAuthMode(mode,form.elements.email.value.trim());
+ (mode==='signup'?form.elements.fullName:form.elements.email).focus();
+}
+function showAccountHelp(){
+ const form=$('#authForm');
+ form.elements.password.value='';
+ $('#authMsg').textContent='';
+ if(!$('#accountHelp').open)$('#accountHelp').showModal();
+}
+$('#createFromHelp').onclick=()=>{
+ $('#accountHelp').close();
+ changeAuthMode('signup');
+};
+$('#retrySignIn').onclick=()=>{
+ $('#accountHelp').close();
+ $('#passwordField').focus();
+};
+async function authAction(action){
+ const message=$('#authMsg'),form=$('#authForm');
+ if(authPending)return;
+ if(!db){message.textContent='Secure sign-in is not configured.';return;}
+ const {email,password,confirmPassword,fullName}=form.elements;
+ if(action==='reset'){
+  if(!email.reportValidity())return;
+ }else if(action!=='google'&&!form.reportValidity())return;
+ if(action==='signup'){
+  if(!fullName.value.trim()||fullName.value.trim().length>120){
+   message.textContent='Enter your name using up to 120 characters.';
+   fullName.focus();
+   return;
+  }
+  if(password.value!==confirmPassword.value){
+   message.textContent='Passwords do not match.';
+   confirmPassword.focus();
+   return;
+  }
+ }
+ const redirectTo=location.origin+location.pathname;
+ const address=email.value.trim();
+ setAuthPending(true);
+ message.textContent=action==='google'?'Connecting to Google…':'Please wait…';
+ try{
+  let result;
+  if(action==='google'){
+   result=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo}});
+  }else if(action==='signin'){
+   result=await db.auth.signInWithPassword({email:address,password:password.value});
+  }else if(action==='signup'){
+   result=await db.auth.signUp({
+    email:address,password:password.value,
+    options:{emailRedirectTo:redirectTo,data:{full_name:fullName.value.trim()}}
+   });
+  }else if(action==='reset'){
+   result=await db.auth.resetPasswordForEmail(address,{redirectTo});
+  }else throw Error('Please select a sign-in method.');
+  if(result.error)throw result.error;
+  if(action==='google')return;
+  if(action==='signup'&&!result.data.session){
+   setAuthMode('signin',address);
+   message.textContent='Check your email to confirm your account, then sign in.';
+  }else if(action==='reset'){
+   message.textContent='If this email has an account, check your inbox for a password reset link.';
+  }else message.textContent='Signed in.';
+ }catch(error){
+  // Supabase gives the same answer for an unknown email and an incorrect password.
+  if(action==='signin'&&(error.code==='invalid_credentials'||error.message==='Invalid login credentials')){
+   showAccountHelp();
+  }else if(error.code==='email_not_confirmed'){
+   message.textContent='Confirm your email before signing in. Check your inbox for the confirmation link.';
+  }else if(action==='google'){
+   message.textContent='Google sign-in is unavailable. Try again or sign in with email.';
+  }else message.textContent=error.message||'Unable to connect. Please try again.';
+ }finally{setAuthPending(false);}
+}
+$('#authForm').onsubmit=e=>{e.preventDefault();authAction(authMode);};
+$('#authSwitch').onclick=()=>changeAuthMode(authMode==='signin'?'signup':'signin');
+$('#googleAuth').onclick=()=>authAction('google');
+$('#passwordToggle').onclick=()=>{const field=$('#passwordField'),visible=field.type==='password';field.type=visible?'text':'password';$('#passwordToggle').textContent=visible?'Hide':'Show';$('#passwordToggle').setAttribute('aria-label',visible?'Hide password':'Show password');$('#passwordToggle').setAttribute('aria-pressed',String(visible));};$('#forgot').onclick=()=>authAction('reset');
 $('#content').addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;if(a.startsWith('home-section-')){homeSection=a.slice('home-section-'.length);render();}else if(a==='report-month'){reportMode='month';render();}else if(a==='report-year'){reportMode='year';reportYear=Number(month.slice(0,4));render();}else if(a==='year-prev'||a==='year-next'){reportYear=Math.max(2000,Math.min(2100,reportYear+(a==='year-prev'?-1:1)));render();}else if(a==='view-month'){month=b.dataset.month;reportYear=Number(month.slice(0,4));reportMode='month';$('#month').value=month;navigate('transactions');}});
 async function sessionChanged(session,event){const epoch=++authEpoch;user=session?.user||null;state=blank();revision=null;if(event==='PASSWORD_RECOVERY'){authRecovery=true;showAuth();const pw=prompt('Enter a new password (at least 8 characters).');if(pw&&pw.length>=8){const r=await db.auth.updateUser({password:pw});if(r.error)alert(r.error.message);else alert('Password updated.');}await db.auth.signOut();authRecovery=false;return;}if(authRecovery)return;if(!user){showAuth();showSignIn();return;}try{await loadCloud();if(epoch!==authEpoch)return;notice='';showApp();}catch(e){if(epoch!==authEpoch)return;showAuth();showSignIn();$('#authMsg').textContent='Could not load workspace: '+e.message;}}
 function safePublicKey(value){if(typeof value!=='string'||!value)return false;if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(value))return true;if(value.startsWith('sb_secret_'))return false;const parts=value.split('.');if(parts.length!==3)return false;try{const encoded=parts[1].replace(/-/g,'+').replace(/_/g,'/'),payload=JSON.parse(atob(encoded+'='.repeat((4-encoded.length%4)%4)));return payload.role==='anon';}catch{return false;}}
 async function init(){if(!cloud){showSetup('Sign-in is required to use Money Manager by MW. Configure the Supabase project URL and publishable key to enable accounts. Existing browser data has not been deleted; it stays hidden while the site is locked.');return;}
+ const redirect=new URL(location.href);
+ const authHash=new URLSearchParams(redirect.hash.slice(1));
+ authRedirectFailed=redirect.searchParams.has('error')||authHash.has('error');
+ if(authRedirectFailed){
+  for(const key of ['error','error_code','error_description','error_uri']){
+   redirect.searchParams.delete(key);
+   authHash.delete(key);
+  }
+  if(redirect.hash.includes('error='))redirect.hash=authHash.toString();
+  history.replaceState(history.state,'',redirect.href);
+ }
  showAuth();$('#authForm').classList.add('hidden');$('#authTitle').textContent='Opening Money Manager by MW';$('#authSubtitle').textContent='Restoring your secure session…';$('#setupMsg').textContent='Checking your saved session…';$('#setupMsg').classList.remove('hidden');try{const parsedUrl=new URL(cfg.supabaseUrl);if(parsedUrl.protocol!=='https:'||!safePublicKey(cfg.supabaseKey))throw Error('Use an HTTPS Supabase URL and a publishable key (or legacy anon key). Secret/service-role keys are not allowed.');await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';script.onload=resolve;script.onerror=()=>reject(Error('Could not load the Supabase sign-in client.'));document.head.append(script);});db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);db.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'||event==='USER_UPDATED'||(event==='SIGNED_IN'&&user?.id===session?.user?.id))return;setTimeout(()=>sessionChanged(session,event),0);});}catch(e){showSetup(`Secure sign-in is unavailable: ${e.message}`);}}
 init();
