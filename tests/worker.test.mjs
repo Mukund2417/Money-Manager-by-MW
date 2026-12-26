@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { onRequest } from '../functions/api/workspace.js';
 
 const userId = '91c8da9c-7d56-4a2a-8b26-a48ed6ff1090';
-const env = { SUPABASE_URL: 'https://sample-project.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_value' };
+const env = {
+  SUPABASE_URL: 'https://sample-project.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_value',
+  IP_RATE_LIMITER: {
+    idFromName: key => key,
+    get: () => ({ fetch: async () => new Response(null, { status: 204 }) })
+  }
+};
 const workspace = {
   version: 1,
   profile: { name: 'Synthetic', opening: 0, cash: 0, monthlyIncome: 0, fixed: 0, dailyBudget: 0, savingsTarget: 0, openingDate: '2026-12-01' },

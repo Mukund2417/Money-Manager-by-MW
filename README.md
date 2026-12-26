@@ -180,7 +180,8 @@ Do not deploy `PRIVATE-import.json` or other personal exports. Review the genera
 
 - Keep personal exports, `.dev.vars`, database credentials, and secret API keys out of Git.
 - Supabase URL and publishable key are public client settings; database access must remain protected by Auth and RLS.
-- The IP rate limiter applies to requests handled by the Pages application. Supabase Auth has separate service-level limits. Users sharing a public IP may share the same throttle behavior.
+- The app limits page requests to 60 per IP per rolling minute and workspace API calls to 120 per verified account per rolling minute. Before verification, the API also has a shared ceiling of 600 calls per IP per minute. Supabase Auth uses its own limits.
+- Cloudflare serves scripts, styles, icons, the web manifest and the service worker outside these counters. A 429 response gives a retry time. Ten excess requests from the same IP in a rolling minute trigger a 30-minute network block. Blocked requests do not extend the expiry. People sharing an IP share the network protection.
 - Offline entry stores only encrypted pending expenses and a static form. It requires a separate passphrase and a secure browser. Synced history requires a connection. Keep independent backups in secure storage.
 - Confirm current Cloudflare and Supabase configuration, quotas, and security settings in their dashboards; service limits can change.
 

@@ -6,6 +6,12 @@ The [rollout guide](docs/database-upgrade.md) describes the migration, release c
 
 The optional offline form stores pending expenses under a separate passphrase using Web Crypto. Its service worker caches only the form and its public assets. The main app still stores sign-in information in the browser. A compromised browser or a script running on the same origin could read information while it is unlocked. Backups and downloads contain financial information.
 
+## Request limits
+
+Cloudflare Pages checks page traffic and API traffic separately. Only the user ID returned by Supabase Auth determines the 120-per-minute workspace quota. The network guard allows 60 page requests and 600 API requests in separate rolling minutes. Ten excess requests in a rolling minute trigger a 30-minute IP block. Existing blocks keep their original expiry when the Worker is updated.
+
+The Worker is private. It receives fixed internal paths through the Durable Object binding. Its storage uses hashed names and time counters, with no raw IP addresses, user IDs or authorization tokens in the counters. The Pages routes exclude only static asset paths. Supabase Auth and direct Supabase calls have independent controls.
+
 ## Historical review · 12 December 2026
 
 The following checks refer to the former `md-finance.pages.dev` deployment and its then-current source. They do not establish the security of the new release.

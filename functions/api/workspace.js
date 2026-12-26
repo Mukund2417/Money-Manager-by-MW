@@ -1,3 +1,5 @@
+import { checkAccount } from '../../rate-limiter/src/client.js';
+
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const METHODS = new Set(['UPI', 'Cash', 'Card', 'Bank transfer']);
@@ -168,6 +170,9 @@ export async function onRequest({ request, env }) {
     return fail(503, 'service_unavailable', 'Cloud service is temporarily unavailable.', requestId);
   }
   if (!identity) return fail(401, 'unauthorized', 'Sign in again to continue.', requestId);
+
+  const limited = await checkAccount(request, env, identity.id);
+  if (limited) return limited;
 
   const url = new URL(`${identity.base}/rest/v1/finance_workspaces`);
   url.searchParams.set('select', 'data,revision');

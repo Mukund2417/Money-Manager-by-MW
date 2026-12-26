@@ -18,7 +18,7 @@ Money Manager by MW is a responsive, INR-first personal finance workspace. Peopl
 | Database | Supabase PostgreSQL; `public.finance_workspaces` stores one versioned JSONB workspace per user |
 | Database access | Cloudflare Pages Function at `/api/workspace`; checks the Supabase access token and sends the user's JWT to PostgREST |
 | Hosting | Cloudflare Pages at `money-manager-by-mw.pages.dev` |
-| Abuse protection | Cloudflare Worker and Durable Object rate limiter; over 30 requests in a rolling 10-second window triggers a 30-minute IP block |
+| Abuse protection | 60 page requests per IP and 120 workspace calls per account per minute, plus 600 API calls per IP per minute before authentication. Ten excess requests from an IP in a minute trigger a 30-minute block. Static assets are excluded. |
 | CI/CD | GitHub Actions has a deployment workflow; Cloudflare deployment needs the GitHub Actions secrets and API token scopes configured correctly |
 | Libraries | Supabase browser client loaded from jsDelivr; currently configured through a floating major-version URL |
 
