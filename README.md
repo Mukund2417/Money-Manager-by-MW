@@ -7,16 +7,30 @@ Money Manager by MW is a personal finance web app for recording transactions and
 ## Features
 
 - Record expenses, income and transfers. Backdate missed expenses or use **Save & add another** to enter a batch.
-- Search by description, payment method, category or account. Export the matching rows as CSV, or export all transactions from **Data & Privacy**.
+- Search History by month, across all dates or within an inclusive range. Sort by date, amount or category. CSV includes every matching record, even across multiple pages.
+- Swipe right to edit or left to review a deletion. The pencil and bin buttons offer the same actions. Matching dates, amounts, descriptions, accounts and types trigger a duplicate warning.
 - Review a month’s category breakdown and a full year of activity. Past months show their closing balance when available. Future months and months without transactions have separate empty states.
-- Set up bank and cash balances, track budgets and savings goals, and hide the balance on Home.
+- Customize the Home cards on each device. Track category shares, estimated closing balance and spending against the same period last month. Budget warnings start at 75%, 90% and 100%.
+- Use the eye button to hide amounts across the app. A download still contains real values. Editing requires showing amounts again.
+- Keep first-use and profile drafts when switching views in the current tab. Signing out or closing the tab clears the draft.
+- Review conflicting edits when two devices save the same record. The app retries unrelated changes against the latest workspace revision.
 - Check today’s remaining allowance and see what each remaining day can support. Select a bar in the daily chart to inspect its expenses.
 - Confirm deletions and undo the most recent deletion while the ten-second prompt is visible.
 - Create an account with a full name, email address and password. Google sign-in is available when enabled in Supabase.
 - Install the responsive app on Android or iOS as a Progressive Web App.
-- Export or import a JSON workspace backup.
-- Use the desktop sidebar or the mobile bottom bar. On phones, **Insights** includes reports, budgets and goals. **Profile** includes theme and data settings.
+- Schedule bills and income in Planner. Choose in-app reminders or automatic ledger entries, review skipped dates and add custom expense categories. No payments are initiated.
+- Find expenses by note, explore the monthly spending calendar, estimate savings dates and print reports or save PDFs through the browser.
+- Enable encrypted offline expense entry on a trusted device. Unlock pending entries after connecting to sync them to the same account.
+- Set up authenticator-based two-step verification, review devices and sign out other sessions.
+- Import or export a JSON workspace backup and review up to seven earlier server versions.
+- Use the desktop sidebar or the mobile bottom bar. On phones, **Insights** includes reports, budgets, goals and Planner. **Profile** includes theme and data settings.
 - Apply request throttling through a Cloudflare Durable Object rate limiter.
+
+### Dates and estimates
+
+Transaction dates and timestamps use India Standard Time (Asia/Kolkata), matching the server. For past months, the editor suggests the last day of the selected month. Choose the actual date before saving. A backdated transaction appears in the matching month.
+
+The month-end estimate uses the recorded balance and the average daily expenses since the later of the opening date or the start of the month. It assumes that spending continues at that rate and no other income arrives.
 
 ### How the daily allowance works
 
@@ -37,7 +51,7 @@ Income and fixed expense plans are estimates. Record a transaction when money ac
 | CI/CD | GitHub Actions and Wrangler |
 | Local build | PowerShell allowlist script |
 
-The app has no frontend package-install or bundling step. Wrangler is used to preview and deploy the Pages site and Functions.
+The frontend runs without bundling. The test suite uses PGlite for local PostgreSQL migration and account-isolation tests. Wrangler is used to preview and deploy the Pages site and Functions.
 
 ## Repository layout
 
@@ -52,6 +66,9 @@ The app has no frontend package-install or bundling step. Wrangler is used to pr
 ├── scripts/                 # Public build, security audit and icon generator
 ├── site/                    # Website source
 │   ├── index.html           # App entry point
+│   ├── guide.html           # Help, privacy and terms
+│   ├── offline.html         # Standalone expense entry
+│   ├── sw.js                # Static offline form and asset cache
 │   ├── 404.html             # Missing page
 │   ├── css/                 # Palette, shared styles, dashboard and ledger
 │   ├── js/                  # App, public configuration, dashboard and ledger
@@ -59,7 +76,7 @@ The app has no frontend package-install or bundling step. Wrangler is used to pr
 │   ├── manifest.webmanifest # Installed app settings
 │   ├── _headers             # Cloudflare response headers
 │   └── _routes.json         # Cloudflare routing rules
-├── supabase/schema.sql      # Database tables and row-level security policies
+├── supabase/                # Base schema, records migration and rollback
 ├── tests/                   # API, account and transaction tests
 ├── SECURITY.md              # Security notes
 └── wrangler.toml            # Cloudflare Pages configuration
@@ -82,7 +99,7 @@ Keep `PRIVATE-import.json` and `.dev.vars` private at the project root. Git igno
 ### Configure Supabase
 
 1. Create a Supabase project.
-2. In the Supabase SQL Editor, run the contents of [`supabase/schema.sql`](supabase/schema.sql).
+2. For a new database, run [the base schema](supabase/schema.sql) once. On a database with the original workspace table, start directly with the [finance records migration](supabase/migrations/20261226000100_finance_records.sql). Follow the [rollout and recovery guide](docs/database-upgrade.md) before deployment.
 3. Set the Supabase project URL and **publishable key** in `site/js/config.js`.
 4. Create `.dev.vars` in the project root if missing and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the local Pages Function.
 5. In Supabase Authentication URL Configuration, set the Site URL to `https://money-manager-by-mw.pages.dev` and allow `https://money-manager-by-mw.pages.dev/**`. Keep the old URL allowed while migrating existing email links.
@@ -120,7 +137,7 @@ Open the local URL printed by Wrangler. Keep `.dev.vars` out of Git; it is ignor
 
 ## Database and account isolation
 
-The SQL schema stores a workspace per authenticated user. Row-level security policies use the authenticated user ID to scope database operations. The Pages Function validates the user's access token before forwarding database requests, and does not use a service-role key.
+The database stores separate profiles, accounts, transactions, budgets, savings goals, categories, schedules and reminder history. A compatibility view assembles the workspace for reads. Ordinary changes update only affected records, with revision checks to detect concurrent edits. Row-level security policies use the authenticated user ID to scope database operations. The Pages Function validates the user's access token before forwarding database requests, and does not use a service-role key.
 
 Before relying on production data, verify the setup in Supabase and the deployed app:
 
@@ -137,7 +154,7 @@ The production Pages project is [`money-manager-by-mw.pages.dev`](https://money-
 
 ### GitHub Actions deployment
 
-The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs on pushes to `main`, `master`, or `production`, and can also be started manually from the GitHub **Actions** tab. It calls [the verification workflow](.github/workflows/verify.yml) to check syntax, run tests, build the public files and run the static audit. A successful check lets the deployment job publish the rate limiter, Pages and Functions. The last step compares the live HTML, JavaScript and CSS with the local build and checks that an unauthenticated workspace request returns HTTP 401.
+The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs on pushes to `main`, `master`, or `production`, and can also be started manually from the GitHub **Actions** tab. It calls [the verification workflow](.github/workflows/verify.yml) to check syntax, run tests, build the public files and run the static audit. The deployment job checks the live Supabase schema version before publishing the rate limiter, Pages and Functions. A missing migration stops deployment. Other branches run verification only. The last step compares the live HTML, JavaScript and CSS with the local build and checks that an unauthenticated workspace request returns HTTP 401.
 
 Add these repository secrets under **Settings → Secrets and variables → Actions**:
 
@@ -151,6 +168,8 @@ Then push a change to one of the workflow branches and inspect the run in the **
 After authenticating Wrangler and building the public output, run:
 
 ```powershell
+node scripts/check-database.mjs
+if ($LASTEXITCODE -ne 0) { throw "Verify the database migration before publishing." }
 npx wrangler deploy --config rate-limiter/wrangler.jsonc
 npx wrangler pages deploy dist --project-name money-manager-by-mw --branch main
 ```
@@ -162,7 +181,7 @@ Do not deploy `PRIVATE-import.json` or other personal exports. Review the genera
 - Keep personal exports, `.dev.vars`, database credentials, and secret API keys out of Git.
 - Supabase URL and publishable key are public client settings; database access must remain protected by Auth and RLS.
 - The IP rate limiter applies to requests handled by the Pages application. Supabase Auth has separate service-level limits. Users sharing a public IP may share the same throttle behavior.
-- The app is not an offline-first wallet; do not rely on it as the only copy of financial records. Download backups periodically and store them securely.
+- Offline entry stores only encrypted pending expenses and a static form. It requires a separate passphrase and a secure browser. Synced history requires a connection. Keep independent backups in secure storage.
 - Confirm current Cloudflare and Supabase configuration, quotas, and security settings in their dashboards; service limits can change.
 
 ## Project documentation
@@ -180,6 +199,7 @@ node --check site/js/ledger.js
 node --check site/js/dashboard.js
 
 # Run the test suite
+npm ci --ignore-scripts
 node --test "tests/*.test.mjs"
 
 # Build and check the public output

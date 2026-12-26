@@ -7,6 +7,7 @@ PRIVATE-import.json
 !.env.example
 .dev.vars
 .wrangler/
+/supabase/.temp/
 
 # Generated deployment output and local tooling
 /.codex-attachments/

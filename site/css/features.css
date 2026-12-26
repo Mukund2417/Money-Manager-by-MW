@@ -1,0 +1,50 @@
+/* Planner, monthly report and device security */
+.planner,.monthly-insights,.upcoming {margin-bottom:var(--space)}
+.planner-lower {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--space)}
+.planner-lower .lineitem,.schedule-row,.security-group {border-top:1px solid var(--line);padding-block:16px}
+.planner-lower .lineitem:last-child,.schedule-row:last-child,.security-group {padding-bottom:0}
+.planner :is(strong,b),.planner-lower strong,.upcoming p,.monthly-insights strong,.security-group p {overflow-wrap:anywhere}
+.schedule-row {display:grid;gap:8px}
+.schedule-row p,.upcoming p,.monthly-insights p {font-size:14px}
+.schedule-row small,.reminder-row small {font-weight:600}
+.schedule-row .inline-actions {display:flex;flex-wrap:wrap;gap:6px}
+.schedule-row button {min-height:38px;padding:7px 12px;font-size:13px}
+.upcoming {background:var(--accentbg);border-color:var(--field-line)}
+.upcoming>div {min-width:0;flex:1 1 200px}
+.monthly-insights p {margin:6px 0}
+.spending-calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;margin-top:20px}
+.spending-calendar>small {padding:4px 0}
+.spending-calendar button {display:grid;justify-items:center;align-content:center;gap:4px;padding:8px 2px;min-width:0;border-color:var(--line);font-variant-numeric:tabular-nums}
+.spending-calendar button small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:12px}
+.spending-calendar .has-spend {background:var(--accentbg);color:var(--accent);border-color:transparent}
+.spending-calendar button[aria-pressed="true"] {outline:2px solid var(--accent);outline-offset:1px}
+#calendarDetails:not(:empty) {margin-top:18px}
+.security-group h3 {font-size:17px}
+.security-group a {color:var(--accent);text-underline-offset:3px}
+#securityBody code {display:block;overflow-wrap:anywhere;padding:10px;background:var(--soft)}
+#securityBody summary {cursor:pointer;color:var(--accent)}
+#securityForm .dialogactions {margin-top:0}
+#securityMessage:empty {display:none}
+.totp-qr {display:block;justify-self:center;width:min(100%,220px);background:#fff;padding:12px}
+@media (max-width:700px){
+ .home-tabs {gap:2px}
+ .home-tabs button {padding:7px 2px;min-width:0;font-size:clamp(12px,3.4vw,14px)}
+ .spending-calendar {gap:4px}
+ .spending-calendar button {border-radius:10px;min-height:40px}
+ .spending-calendar button small {display:none}
+ .spending-calendar button.has-spend::after {content:'';width:4px;height:4px;border-radius:50%;background:currentColor}
+ .planner .sectionhead>button {width:100%}
+ .schedule-row .inline-actions {width:100%}
+ .schedule-row .inline-actions button {flex:auto}
+}
+@media print {
+ :root,:root[data-theme] {color-scheme:light;--bg:#fff;--card:#fff;--text:#111;--muted:#444;--accent:#174537;--soft:#eee;--line:#ddd;--shadow:none}
+ #appSidebar,#phoneNav,.home-tabs,.reporttoolbar,.headeractions,#sidebarToggle,#notice,#toast,
+ .sidebar-scrim,.reporttable tr>:last-child,button[data-action^="edit-"],button[data-action^="delete-"] {display:none!important}
+ #shell:not(.hidden),#shell main {display:block;margin:0;padding:0;width:100%;max-width:none}
+ #shell header {position:static;box-shadow:none}
+ .card {box-shadow:none;margin-block:8px}
+ .spending-calendar,.metric,.chart,tr,.lineitem {break-inside:avoid}
+ .spending-calendar,.chart {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .tablewrap {overflow:visible}
+}

@@ -5,3 +5,8 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
+
+/sw.js
+  Cache-Control: no-cache
+/offline
+  Cache-Control: no-cache

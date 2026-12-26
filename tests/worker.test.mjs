@@ -170,3 +170,29 @@ test('rejects unsupported methods, media types, and oversized bodies', async t =
   });
   assert.equal((await run(oversized)).status, 413);
 });
+
+test('record PATCH validates changed rows and passes the verified session to the revision RPC',async t=>{
+ const original=globalThis.fetch;
+ t.after(()=>{globalThis.fetch=original;});
+ let writes=0;
+ const changes={transactions:{remove:['old'],upsert:[{...workspace.transactions[0],note:'sample'}]},
+  categories:{remove:[],upsert:[{id:'p',name:'Pets'}]}};
+ globalThis.fetch=async (input,init)=>{
+  if(String(input).endsWith('/auth/v1/user'))return Response.json({id:userId});
+  writes++;
+  assert.equal(String(input),env.SUPABASE_URL+'/rest/v1/rpc/finance_apply');
+  assert.equal(init.headers.Authorization,'Bearer synthetic-user-token');
+  assert.deepEqual(JSON.parse(init.body),{expected_revision:5,changes});
+  return writes===1?Response.json(6):new Response(null,{status:409});
+ };
+ const patch=body=>run(request('PATCH',{body:{expectedRevision:5,...body}}));
+ for(const invalid of [{changes,user_id:userId},{changes:{profile:{remove:[],upsert:[]}}},
+  {changes:{transactions:{remove:['synthetic-1'],upsert:workspace.transactions}}},
+  {changes:{transactions:{remove:[],upsert:[{...workspace.transactions[0],note:'x'.repeat(351)}]}}},
+  {changes:{recurring:{remove:[],upsert:[{id:'bad'}]}}},{changes:{}}]){
+   assert.equal((await patch(invalid)).status,400);
+ }
+ assert.equal(writes,0);
+ assert.deepEqual(await (await patch({changes})).json(),{revision:6});
+ assert.equal((await patch({changes})).status,409);
+});

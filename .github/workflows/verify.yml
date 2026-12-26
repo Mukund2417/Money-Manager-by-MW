@@ -26,6 +26,8 @@ jobs:
             node --check $file.FullName
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Install PostgreSQL test engine
+        run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Run all tests
         run: node --test "tests/*.test.mjs"
       - name: Build and verify the public asset allowlist

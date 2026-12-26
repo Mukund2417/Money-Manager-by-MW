@@ -1,6 +1,14 @@
 # Money Manager by MW security status
 
-Last checked: 2026-12-12. The production URL checks below refer to the former `md-finance.pages.dev` deployment. The new `money-manager-by-mw.pages.dev` deployment requires its own verification. This records local evidence only. No production readiness or compliance claim is made.
+## Finance records update · 26 December 2026
+
+The [rollout guide](docs/database-upgrade.md) describes the migration, release check and recovery steps. Local PostgreSQL tests use synthetic accounts and simulate anonymous, authenticated and second-factor sessions. They verify the user boundary on records, saved versions and session summaries. Hosted Supabase configuration and production sign-in need separate verification.
+
+The optional offline form stores pending expenses under a separate passphrase using Web Crypto. Its service worker caches only the form and its public assets. The main app still stores sign-in information in the browser. A compromised browser or a script running on the same origin could read information while it is unlocked. Backups and downloads contain financial information.
+
+## Historical review · 12 December 2026
+
+The following checks refer to the former `md-finance.pages.dev` deployment and its then-current source. They do not establish the security of the new release.
 
 ## Trust boundaries
 

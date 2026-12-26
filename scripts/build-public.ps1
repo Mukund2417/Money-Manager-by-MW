@@ -14,9 +14,9 @@ if ($outputFullPath -ne $expectedOutput) {
 
 # Paths are relative to site/ and are preserved in dist/.
 $publicFiles = @(
-    'index.html', '404.html', 'manifest.webmanifest', '_headers', '_routes.json',
-    'css/palette.css', 'css/style.css', 'css/dashboard.css', 'css/ledger.css',
-    'js/config.js', 'js/ledger.js', 'js/dashboard.js', 'js/app.js',
+    'index.html', '404.html', 'guide.html', 'offline.html', 'sw.js', 'manifest.webmanifest', '_headers', '_routes.json',
+    'css/palette.css', 'css/style.css', 'css/dashboard.css', 'css/ledger.css', 'css/features.css',
+    'js/config.js', 'js/offline.js', 'js/security.js', 'js/planning.js', 'js/ledger.js', 'js/dashboard.js', 'js/app.js',
     'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 )
 foreach ($file in $publicFiles) {

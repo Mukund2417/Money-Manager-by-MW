@@ -22,6 +22,14 @@ else fail('private backup or environment ignore rules are missing');
 if (/enable row level security/i.test(sql) && /for select[\s\S]*?using\s*\(\(select auth\.uid\(\)\)\s*=\s*user_id\)/i.test(sql) && /for insert[\s\S]*?with check\s*\(\(select auth\.uid\(\)\)\s*=\s*user_id\)/i.test(sql) && /for update[\s\S]*?using\s*\(\(select auth\.uid\(\)\)\s*=\s*user_id\)[\s\S]*?with check\s*\(\(select auth\.uid\(\)\)\s*=\s*user_id\)/i.test(sql) && /for delete[\s\S]*?using\s*\(\(select auth\.uid\(\)\)\s*=\s*user_id\)/i.test(sql)) pass('SQL defines owner scoped RLS policies for CRUD');
 else fail('owner scoped RLS policy coverage is incomplete');
 
+const migration=await read('supabase/migrations/20261226000100_finance_records.sql');
+if (/security_invoker=true/.test(migration) && /enable row level security/.test(migration) &&
+    /create policy own_records/.test(migration) && /mw_private\.member\(\)/.test(migration) &&
+    /revoke all on mw_private\.finance_workspaces from public,anon,authenticated/.test(migration) &&
+    !/security definer(?! set search_path\s*=\s*'')/i.test(migration)) {
+  pass('records migration restricts original data and uses owner policies and fixed function paths');
+} else fail('review records migration permissions and function paths');
+
 if (/revoke all on function public\.finflow_touch\(\) from public, anon, authenticated/i.test(sql)) pass('trigger helper execute grant is revoked');
 else fail('trigger helper execute grant is not explicitly revoked');
 
@@ -44,10 +52,10 @@ else fail('HTML includes inline script content');
 // Compare exact paths, including case, even when the local filesystem ignores case.
 async function checkAssets(directory, files) {
   const references = new Set();
-  for (const page of ['index.html', '404.html']) {
+  for (const page of ['index.html', '404.html', 'guide.html', 'offline.html']) {
     const markup = await read(join(directory, page));
-    for (const [, url] of markup.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)) {
-      references.add(url);
+    for (const [, url] of markup.matchAll(/<(?:script|link|a)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)) {
+      if (url !== '/' && !url.startsWith('#')) references.add(url);
     }
   }
   const manifest = JSON.parse(await read(join(directory, 'manifest.webmanifest')));

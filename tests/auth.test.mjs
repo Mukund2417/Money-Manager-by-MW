@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['ledger.js', 'dashboard.js', 'app.js']
+const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'app.js']
   .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 const redirect = 'https://money.example.test/';
 
@@ -61,7 +61,10 @@ function app(auth = {}, fetchSettings) {
   });
   const run = code => vm.runInContext(code, context);
   run(source.replace(/\ninit\(\);\s*$/, '\n'));
-  run('db={auth}');
+  run(`db={auth:{mfa:{
+    getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}}),
+    listFactors:async()=>({data:{totp:[]}})
+  },...auth}}`);
   return { get, fields, run, requests };
 }
 
@@ -257,6 +260,7 @@ test('a delayed response for an old account cannot populate the next account', a
   const { get, run } = app();
   run("let finish;apiRequest=()=>new Promise(ok=>{finish=ok})");
   const delayed = run("sessionChanged({user:{id:'old'}},'SIGNED_IN')");
+  await new Promise(resolve=>setImmediate(resolve));
   run("apiRequest=async()=>({revision:null,data:null})");
   await run("sessionChanged({user:{id:'new',user_metadata:{full_name:'New User'}}},'SIGNED_IN')");
   run("finish({revision:9,data:{...blank(),profile:{...blank().profile,name:'Old User'}}})");
@@ -305,4 +309,137 @@ test('password recovery keeps the dashboard closed and validates the repeated pa
   assert.equal(get('#recoveryDialog').open,false);
   assert.equal(run('user'),null);
   assert.match(get('#authMsg').textContent,/Password updated/);
+});
+
+test('automatic retry keeps new records made on another device and uses the latest revision',async()=>{
+  const {run}=app();
+  run(`user={id:'demo'};revision=2;render=()=>{};toast=()=>{};
+    const remote=copy(state);remote.profile.name='Other device';
+    remote.goals=[{id:'trip',name:'Trip',target:800,saved:10,date:''}];
+    const calls=[];
+    apiRequest=async(method,body)=>{
+      calls.push({method,body});
+      if(calls.length===1)throw Object.assign(Error('stale'),{status:409});
+      if(method==='GET')return {data:remote,revision:3};
+      return {revision:4};
+    }`);
+  assert.equal(await run("commit(d=>{d.profile.cash=150})"),true);
+  assert.equal(run("calls.map(c=>c.method).join()"),'PATCH,GET,PATCH');
+  assert.equal(run('calls[2].body.expectedRevision'),3);
+  assert.equal(run('revision'),4);
+  assert.equal(run('state.goals[0].name'),'Trip');
+  assert.equal(run('state.profile.name'),'Other device');
+  assert.equal(run('state.profile.cash'),150);
+});
+
+test('conflicting edits require a choice and cancelling keeps the local draft',async()=>{
+  const {run}=app();
+  run(`user={id:'demo'};revision=2;render=()=>{};toast=()=>{};profileDraft={cash:'150'};
+    const other=copy(state);other.profile.cash=300;other.profile.name='Mobile';
+    let writes=0;apiRequest=async(method,body)=>{
+      if(method==='GET')return {data:other,revision:3};
+      if(body.expectedRevision===2)throw Object.assign(Error('stale'),{status:409});
+      writes++;return {revision:4};
+    };confirmAction=async()=>false`);
+  assert.equal(await run("commit(d=>{d.profile.cash=150})"),false);
+  assert.equal(run('profileDraft.cash'),'150');
+  assert.equal(run('revision'),2);
+  assert.equal(run('writes'),0);
+  run('confirmAction=async()=>true');
+  assert.equal(await run("commit(d=>{d.profile.cash=150})"),true);
+  assert.equal(run('writes'),1);
+  assert.equal(run('state.profile.name'),'Mobile');
+  assert.equal(run('state.profile.cash'),150);
+});
+
+test('conflict resolution checks deletions and never silently replaces a whole workspace',async()=>{
+  const {run}=app();
+  run(`const before=blank();before.goals=[{id:'trip',name:'Trip',target:800,saved:10,date:''}];
+    const newer=copy(before);newer.goals[0].saved=50;
+    user={id:'demo'};revision=2;let prompted=false;
+    apiRequest=async(method)=>{if(method==='GET')return {data:newer,revision:5};
+      throw Object.assign(Error('stale'),{status:409});};
+    confirmAction=async()=>{prompted=true;return false}`);
+  assert.equal(run("mergeWorkspace(before,blank(),newer).conflicts.join()"),'goals');
+  assert.equal(await run("commit(n=>Object.assign(n,blank()),'Clear',true)"),false);
+  assert.equal(run('prompted'),true);
+  assert.equal(run('revision'),2);
+});
+
+test('each password toggle works independently and password advice clears on switching modes',()=>{
+  const {run,fields,get}=app();
+  run("setAuthMode('signup')");
+  get('#confirmToggle').onclick();
+  assert.equal(fields.confirmPassword.type,'text');
+  assert.equal(fields.password.type,'password');
+  fields.password.oninput({target:{value:'password123'}});
+  assert.match(get('#passwordHint').textContent,/Weak/);
+  fields.password.oninput({target:{value:'Cedar Falcon 2026!'}});
+  assert.match(get('#passwordHint').textContent,/Strong/);
+  run("setAuthMode('signin')");
+  assert.equal(fields.confirmPassword.type,'password');
+  assert.equal(get('#passwordHint').textContent,'');
+});
+
+test('setup values survive a month switch and are removed on account change',async()=>{
+  const {run,get}=app();
+  run(`user={id:'demo'};window.FormData=class {constructor(form){this.el=form.elements}get(key){return this.el[key].value}};this.FormData=window.FormData`);
+  const form=get('#startForm');
+  form.elements=Object.fromEntries(['opening','cash','monthlyIncome','savingsTarget'].map(key=>[key,{value:''}]));
+  run('render()');
+  form.elements.opening.value='3250';
+  form.oninput();
+  form.elements.opening.value='';
+  run('shiftMonth(-1);shiftMonth(1)');
+  assert.equal(form.elements.opening.value,'3250');
+  await run("sessionChanged(null,'SIGNED_OUT')");
+  assert.equal(run('setupDraft'),null);
+});
+
+function factorAuth(){
+ return {
+  getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal2'}}),
+  listFactors:async()=>({data:{totp:[{id:'device',status:'verified'}]}}),
+  challengeAndVerify:async({code,factorId})=>code==='123456'&&factorId==='device'?{data:{}}:{error:{message:'Incorrect code'}}
+ };
+}
+test('MFA protects the workspace before any financial read and allows retry',async()=>{
+ const {get,run}=app({mfa:factorAuth()});
+ run('let reads=0;apiRequest=async()=>{reads++;return {data:null,revision:null}}');
+ const opening=run("sessionChanged({user:{id:'test'}},'SIGNED_IN')");
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(get('#protectionDialog').open,true);
+ assert.equal(run('reads'),0);
+ const form=get('#securityForm');
+ form.elements={code:{value:'999999'}};
+ await form.onsubmit({preventDefault(){}});
+ assert.equal(get('#securityMessage').textContent,'Incorrect code');
+ assert.equal(run('reads'),0);
+ form.elements.code.value='123456';
+ await form.onsubmit({preventDefault(){}});
+ await opening;
+ assert.equal(run('reads'),1);
+ assert.equal(get('#protectionDialog').open,false);
+});
+
+test('canceling MFA signs out locally without opening the workspace',async()=>{
+ let scope;
+ const {get,run}=app({mfa:factorAuth(),signOut:async input=>{scope=input.scope;return {error:null};}});
+ const opening=run("sessionChanged({user:{id:'test'}},'SIGNED_IN')");
+ await new Promise(resolve=>setImmediate(resolve));
+ get('#securityCancel').onclick();
+ await opening;
+ assert.equal(scope,'local');
+ assert.equal(run('user'),null);
+ assert.equal(get('#shell').classList.contains('hidden'),true);
+});
+
+test('a failed factor check blocks both password reset and financial data',async()=>{
+ const {get,run}=app({mfa:{getAuthenticatorAssuranceLevel:async()=>({error:{message:'Factor unavailable'}})}});
+ for(const event of ['SIGNED_IN','PASSWORD_RECOVERY']){
+  await run(`sessionChanged({user:{id:'test'}},'${event}')`);
+  assert.equal(get('#setupMsg').textContent,'Factor unavailable');
+  assert.equal(get('#shell').classList.contains('hidden'),true);
+  assert.equal(get('#recoveryDialog').open,false);
+ }
 });

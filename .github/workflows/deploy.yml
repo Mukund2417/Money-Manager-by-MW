@@ -27,6 +27,8 @@ jobs:
           node-version: 22
       - name: Build public site
         run: pwsh -NoLogo -NoProfile -File ./scripts/build-public.ps1
+      - name: Require the live finance records migration
+        run: node scripts/check-database.mjs
       - name: Deploy IP rate limiter
         run: npx --yes wrangler@4 deploy --config rate-limiter/wrangler.jsonc
         env:
@@ -45,7 +47,7 @@ jobs:
             https://money-manager-by-mw.pages.dev/ -o "$RUNNER_TEMP/money-manager-home.html"
           grep -q '<title>Money Manager by MW' "$RUNNER_TEMP/money-manager-home.html"
           # Wait for the new assets to reach the production hostname.
-          for asset in dist/index.html dist/js/*.js dist/css/*.css dist/manifest.webmanifest; do
+          for asset in dist/index.html dist/guide.html dist/offline.html dist/sw.js dist/js/*.js dist/css/*.css dist/manifest.webmanifest; do
             file="${asset#dist/}"
             for attempt in {1..6}; do
               if curl -fsSL --max-time 15 "https://money-manager-by-mw.pages.dev/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/checked-asset" &&

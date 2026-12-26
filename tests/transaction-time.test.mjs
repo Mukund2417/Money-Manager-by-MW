@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['ledger.js', 'dashboard.js', 'app.js']
+const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'app.js']
   .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 
 function app() {
@@ -199,4 +199,169 @@ test('resuming Home across New Year advances the current month and preserves his
   assert.equal(run('reportYear'),2024);
   run("lastLocalDay='2023-12-31';month='2023-11';refreshHomeDate()");
   assert.equal(run('month'),'2023-11');
+});
+
+test('the server and client share the same midnight in India, including leap dates', () => {
+  const {run}=app();
+  assert.equal(run("accountDate(new Date('2024-12-31T18:29:59Z'))"),'2024-12-31');
+  assert.equal(run("accountDate(new Date('2024-12-31T18:30:00Z'))"),'2025-01-01');
+  assert.equal(run("defaultEntryDate('2024-02','2024-03-01')"),'2024-02-29');
+  assert.equal(run("defaultEntryDate('2025-01','2024-12-17')"),'2024-12-17');
+  assert.equal(run("defaultEntryDate('2024-12','2024-12-17')"),'2024-12-17');
+});
+
+test('income and transfers reveal the saved date after crossing a year boundary', async () => {
+  for(const type of ['income','transfer']){
+    const {context,run}=app();
+    run("state.profile.openingDate='2023-01-01';month='2024-01';currentEditor={kind:'transaction'}");
+    context.form={type,description:'Bank entry',amount:'145',date:'2023-12-31',method:'Bank transfer',account:'bank'};
+    await run("$('#editForm').onsubmit({preventDefault(){},target:form})");
+    assert.equal(run('month'),'2023-12');
+    assert.equal(run('matchingTransactions()[0].type'),type);
+    assert.equal(run('reportYear'),2023);
+  }
+});
+
+test('history uses inclusive ranges, all-time search and amount, date and category order', () => {
+  const {run}=app();
+  run(`month='2024-01';const t={type:'expense',account:'bank',category:'Food',method:'UPI',description:'Lunch'};
+    state.transactions=[{...t,id:'a',amount:20,date:'2023-12-31'},{...t,id:'b',category:'Other',amount:50,date:'2024-01-03'},{...t,id:'c',amount:30,date:'2024-02-01'}];
+    filters.scope='all';filters.search='lunch';const ids=()=>matchingTransactions().map(t=>t.id).join('')`);
+  assert.equal(run('ids()'),'cba');
+  assert.equal(run("filters.sort='largest';ids()"),'bca');
+  assert.equal(run("filters.sort='smallest';ids()"),'acb');
+  assert.equal(run("filters.sort='oldest';ids()"),'abc');
+  assert.equal(run("filters.sort='category';ids()"),'cab');
+  assert.equal(run("Object.assign(filters,{sort:'newest',scope:'range',from:'2023-12-31',to:'2024-01-03'});ids()"),'ba');
+  run("filterLedger()");
+  assert.match(run("$('#ledger').innerHTML"),/history-date/);
+  assert.equal(run("filters.from='2024-02-01';filterLedger();$('#exportMatches').disabled"),true);
+  assert.match(run("$('#ledger').innerHTML"),/end date/);
+  assert.equal(run("filters=defaultFilters();ids()"),'b');
+});
+
+test('duplicate prompt preserves the draft and can be explicitly overridden', async () => {
+  const {context,run}=app();
+  context.form={type:'expense',description:'Cafe tea',amount:61,date:run('today()'),method:'UPI',account:'bank',category:'Food & beverages'};
+  run("currentEditor={kind:'transaction'};state.transactions=[{...form,id:'one'}];confirmAction=async()=>false");
+  assert.equal(run("possibleDuplicate({...form,description:' CAFE   TEA '})"),true);
+  assert.equal(run("possibleDuplicate({...form,id:'one'})"),false);
+  assert.equal(run("possibleDuplicate({...form,amount:62})"),false);
+  await run("$('#editForm').onsubmit({preventDefault(){},target:form})");
+  assert.equal(run('state.transactions.length'),1);
+  assert.equal(run("$('#dialogSave').disabled"),false);
+  run('confirmAction=async()=>true');
+  await run("$('#editForm').onsubmit({preventDefault(){},target:form})");
+  assert.equal(run('state.transactions.length'),2);
+});
+
+test('swipe only accepts decisive horizontal gestures',()=>{
+  const {run}=app();
+  assert.equal(run('swipeAction(-95,3)'),'delete');
+  assert.equal(run('swipeAction(98,4)'),'edit');
+  assert.equal(run('swipeAction(44,3)'),'');
+  assert.equal(run('swipeAction(-90,99)'),'');
+});
+
+test('global amount hiding covers the allowance explanation, ledger, reports, goals and profile',()=>{
+  const {run}=app();
+  run(`state.profile.opening=12345;state.profile.savingsTarget=1000;
+    state.transactions=[{date:today(),type:'expense',description:'Lunch',amount:430,account:'bank',method:'UPI',category:'Food'}];
+    state.goals=[{id:'1',target:20000,saved:3500,name:'Trip'}];balanceHidden=true`);
+  for(const code of ['dashboard(stats())','reports()','goals()','budgets(stats())','historyTable(state.transactions)','settings()']){
+    assert.doesNotMatch(run(code),/₹|12,345|11,915|value="12345"|3,500|20,000/);
+  }
+  assert.match(run("balanceHidden=false;dashboard(stats())"),/₹11,915/);
+});
+
+test('dashboard compares like periods and only projects the remainder after opening',()=>{
+  const {run}=app();
+  const info=run(`state.profile.openingDate='2024-01-05';state.profile.opening=1000;
+   const tx=(date,amount)=>({type:'expense',amount,date,category:'Other',account:'bank'});
+   state.transactions=[tx('2023-12-02',100),tx('2023-12-27',200),tx('2024-01-01',40),tx('2024-01-05',60)];
+   outlook(stats(state,'2024-01'),'2024-01-10')`);
+  assert.equal(info.previous,100);
+  assert.equal(info.delta,0);
+  assert.equal(info.elapsed,6);
+  assert.equal(info.projection,730);
+  assert.equal(run("outlook(stats(state,'2024-01'),'2024-01-31').projection"),940);
+  assert.equal(run("[74,75,90,100,101].map(n=>budgetLevel(n)[0]).join(',')"),',watch,close,limit,limit');
+});
+
+test('a paginated history exports all matches and can reveal a record on a later page',()=>{
+  const {run}=app();
+  run(`month=today().slice(0,7);state.transactions=Array.from({length:53},(_,i)=>({
+   id:String(i),date:today(),amount:10,type:'income',account:'bank',method:'UPI',category:'Income',description:'Entry '+i
+  }));let text;download=(_,body)=>{text=body};filterLedger()`);
+  assert.equal(run("$('#pageNumber').textContent"),'1 / 2');
+  assert.equal(run("$('#ledger').innerHTML.match(/tx-income/g).length"),50);
+  run("revealTransaction(today(),'0')");
+  assert.equal(run("$('#pageNumber').textContent"),'2 / 2');
+  assert.match(run("$('#ledger').innerHTML"),/>Entry 0</);
+  run('csv(true)');
+  assert.equal(run('text.split("\\r\\n").length'),54);
+});
+
+test('the saved dashboard layout is scoped to the account and cleared on sign out',()=>{
+  const {run}=app();
+  run(`const storage=new Map();localStorage.getItem=k=>storage.get(k);localStorage.setItem=(k,v)=>storage.set(k,v);
+    user={id:'one'};localStorage.setItem(cardKey(),JSON.stringify({weekly:false,recent:true}));`);
+  assert.equal(run("cardEnabled('weekly')"),false);
+  assert.equal(run("cardEnabled('recent')"),true);
+  run('balanceHidden=true;resetDashboard()');
+  assert.equal(run('balanceHidden'),true);
+  run("resetDashboard(true);user={id:'two'}");
+  assert.equal(run("cardEnabled('weekly')"),true);
+  assert.equal(run('balanceHidden'),false);
+});
+
+test('monthly and yearly schedules stay anchored across February and the new year',()=>{
+ const {run}=app();
+ run("const rule={frequency:'Monthly',start:'2024-01-31',next:'2024-01-31'}");
+ for(const date of ['2024-02-29','2024-03-31','2024-04-30'])assert.equal(run('advanceRule(rule);rule.next'),date);
+ run("rule.start=rule.next='2024-02-29';rule.frequency='Yearly'");
+ for(const date of ['2025-02-28','2026-02-28','2027-02-28','2028-02-29'])assert.equal(run('advanceRule(rule);rule.next'),date);
+ run("rule.start=rule.next='2024-12-28';rule.frequency='Weekly'");
+ assert.equal(run('advanceRule(rule);rule.next'),'2025-01-04');
+});
+
+test('catch-up is idempotent, respects manual entries and leaves reminders for review',()=>{
+ const {run}=app();
+ run(`const rent={id:'rent',name:'Rent',type:'expense',amount:200,method:'UPI',account:'bank',category:'Other',
+  frequency:'Monthly',start:'2024-12-31',next:'2024-12-31',active:true,automatic:true};
+  state.recurring=[rent,{...rent,id:'reminder',automatic:false},{...rent,id:'paused',active:false}];
+  const previous=copy(state)`);
+ assert.equal(run("catchUp(state,'2025-02-28')"),3);
+ assert.equal(run("catchUp(state,'2025-02-28')"),0);
+ assert.equal(run('state.notifications.length'),3);
+ assert.equal(run('rent.next'),'2025-03-31');
+ assert.equal(run("state.transactions.map(t=>t.date).join(',')"),'2024-12-31,2025-01-31,2025-02-28');
+ assert.equal(run("Object.keys(changedRecords(previous,state)).join(',')"),'transactions,recurring,notifications');
+ run("state.transactions.push({...scheduledEntry(rent),id:'manual'})");
+ assert.equal(run("catchUp(state,'2025-03-31')"),0);
+ run("settleRule(state,rent,'skipped');validate(state)");
+ assert.equal(run('state.transactions.length'),4);
+ assert.equal(run('rent.next'),'2025-04-30');
+ assert.equal(run("state.notifications.at(-1).status"),'skipped');
+});
+
+test('calendar totals, category comparison and note search use the selected month',()=>{
+ const {run}=app();
+ run(`month='2024-03';state.profile.openingDate='2024-01-01';state.categories.push({name:'Pets',id:'p'});
+  const sample={id:'1',type:'expense',description:'Food',amount:30,date:'2024-03-03',method:'UPI',category:'Pets',account:'bank',note:'<litter>'};
+  state.transactions=[sample,{...sample,id:'2',amount:10,date:'2024-02-29'}];validate(state);filters.search='litter'`);
+ assert.equal(run("expenseCategories().includes('Pets')"),true);
+ assert.match(run('monthlyInsights(stats())'),/Pets, up ₹20/);
+ assert.match(run('monthlyInsights(stats())'),/2024-03-03, ₹30 spent/);
+ assert.equal(run('matchingTransactions().length'),1);
+ assert.match(run("dayDetails('2024-03-03')"),/&lt;litter&gt;/);
+ assert.throws(()=>run("sample.note='x'.repeat(351);validate(state)"),/350/);
+});
+
+test('older exports get empty planning collections and monthly savings give an estimate',()=>{
+ const {run}=app();
+ assert.equal(run('delete state.recurring;delete state.categories;delete state.notifications;validate(state).recurring.length'),0);
+ assert.match(run('goalForecast({target:100,saved:25,monthly:30})'),/Estimated .*₹30/);
+ assert.equal(run('goalForecast({target:100,saved:100})'),'Target reached');
+ assert.throws(()=>run("state.categories=[{id:'1',name:'a'},{id:'1',name:'b'}];validate(state)"),/categories/);
 });

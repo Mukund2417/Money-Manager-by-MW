@@ -50,6 +50,36 @@ function uniqueIds(items) {
   return new Set(items.map(item => item.id)).size === items.length;
 }
 
+const collections = ['transactions','budgets','goals','recurring','notifications','categories'];
+function validPlans(data) {
+  for (const key of ['recurring','notifications','categories']) {
+    const rows=data[key]===undefined?[]:data[key];
+    if (!Array.isArray(rows) || rows.length>(key==='notifications'?2000:500) ||
+        !rows.every(r=>r && text(r.id,120,true) && text(r.name,120,true)) || !uniqueIds(rows)) return false;
+  }
+  return (data.recurring||[]).every(r=>r.id.length<=90 && date(r.start) && date(r.next) && r.next>=r.start &&
+    ['Once','Weekly','Monthly','Yearly'].includes(r.frequency) && typeof r.active==='boolean' &&
+    typeof r.automatic==='boolean' && ['expense','income'].includes(r.type) && text(r.category) &&
+    (r.type==='expense'||!r.active||r.next>=data.profile.openingDate) && amount(r.amount) && r.amount>0 &&
+    METHODS.has(r.method) && ['bank','cash'].includes(r.account)) &&
+    (data.notifications||[]).every(r=>date(r.date)&&['recorded','skipped'].includes(r.status));
+}
+
+function validChanges(changes) {
+  if (!changes || typeof changes!=='object' || Array.isArray(changes) || !Object.keys(changes).length) return false;
+  // Validate just the changed rows. PostgreSQL also checks the actual profile opening date.
+  const sample={version:1,profile:{name:'',openingDate:'0001-01-01',opening:0,cash:0,monthlyIncome:0,
+    fixed:0,dailyBudget:0,savingsTarget:0},transactions:[],budgets:[],goals:[]};
+  for(const [key,delta] of Object.entries(changes)){
+    if(!collections.includes(key)||!delta||!Array.isArray(delta.upsert)||!Array.isArray(delta.remove)||
+       Object.keys(delta).some(k=>!['upsert','remove'].includes(k))||!delta.remove.every(id=>text(id,120,true)))return false;
+    const removed=new Set(delta.remove);
+    if(delta.upsert.some(row=>!row||removed.has(row.id)))return false;
+    sample[key]=delta.upsert;
+  }
+  return validWorkspace(sample);
+}
+
 function validWorkspace(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1 ||
       !value.profile || typeof value.profile !== 'object' || Array.isArray(value.profile) ||
@@ -62,7 +92,8 @@ function validWorkspace(value) {
         .every(key => amount(profile[key], key === 'opening'))) return false;
   if (value.transactions.length > 20000 || value.budgets.length > 500 || value.goals.length > 500) return false;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-  if (!value.transactions.every(item => item && text(item.id, 120, true) && text(item.description, 120, true) &&
+  if (!validPlans(value)) return false;
+  if (!value.transactions.every(item => item && (item.note === undefined || text(item.note,350)) && text(item.id, 120, true) && text(item.description, 120, true) &&
       TRANSACTION_TYPES.has(item.type) && amount(item.amount) && item.amount > 0 && date(item.date) &&
       (item.type === 'expense' || item.date >= profile.openingDate) && item.date <= today && text(item.category) &&
       METHODS.has(item.method) && ['bank', 'cash'].includes(item.account) &&
@@ -71,7 +102,7 @@ function validWorkspace(value) {
       amount(item.amount) && item.amount > 0 && text(item.category) &&
       /^\d{4}-(0[1-9]|1[0-2])$/.test(item.month)) || !uniqueIds(value.budgets)) return false;
   if (!value.goals.every(item => item && text(item.id, 120, true) && text(item.name, 120, true) &&
-      amount(item.target) && item.target > 0 && amount(item.saved) && (!item.date || date(item.date))) ||
+      amount(item.target) && item.target > 0 && amount(item.saved) && (item.monthly === undefined || amount(item.monthly)) && (!item.date || date(item.date))) ||
       !uniqueIds(value.goals)) return false;
   return true;
 }
@@ -156,6 +187,25 @@ export async function onRequest({ request, env }) {
     catch (error) {
       if (error instanceof RangeError) return fail(413, 'request_too_large', 'Request body exceeds the supported limit.', requestId);
       return fail(400, 'invalid_json', 'Request body must contain valid JSON.', requestId);
+    }
+    if (request.method==='PATCH' && requestBody && 'changes' in Object(requestBody)) {
+      const {changes,expectedRevision}=requestBody;
+      if(Object.keys(requestBody).some(k=>!['changes','expectedRevision'].includes(k)) ||
+         !Number.isSafeInteger(expectedRevision)||expectedRevision<1||!validChanges(changes))
+        return fail(400,'invalid_changes','Check the changed records.',requestId);
+      try {
+        const saved=await fetch(identity.base+'/rest/v1/rpc/finance_apply',{
+          method:'POST',headers:{...headers,'Content-Type':'application/json'},
+          body:JSON.stringify({expected_revision:expectedRevision,changes}),signal:AbortSignal.timeout(10000)
+        });
+        if(saved.status===409)return fail(409,'revision_conflict','Workspace changed on another device.',requestId);
+        if(!saved.ok)throw Error('save');
+        const revision=await saved.json();
+        if(revision!==expectedRevision+1)throw Error('revision');
+        return json({revision},200,requestId);
+      } catch {
+        return fail(503,'changes_unavailable','Could not sync changes. Your entry is still open.',requestId);
+      }
     }
     if (!requestBody || typeof requestBody !== 'object' || Array.isArray(requestBody) || !validWorkspace(requestBody.data)) {
       return fail(400, 'invalid_workspace', 'Workspace data is invalid.', requestId);

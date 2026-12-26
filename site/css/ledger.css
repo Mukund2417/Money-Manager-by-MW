@@ -70,3 +70,42 @@
   .ledger-tools .primary {display:none}
   #clearFilters {order:1}
 }
+
+/* History scope, ordering and date headings */
+.history-period {display:flex;width:fit-content;background:var(--soft);border-radius:13px;padding:4px;gap:3px;margin-bottom:16px}
+.history-period button {background:transparent;color:var(--muted);border-color:transparent;font-size:13px;min-height:38px}
+.history-period button[aria-pressed=true] {background:var(--card);color:var(--accent);box-shadow:0 1px 3px #102d2317}
+.date-range {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:13px}
+.ledger-filters {grid-template-columns:minmax(175px,2fr) minmax(115px,1fr) minmax(135px,1.3fr) minmax(145px,1fr)}
+.tx-table .history-date th {font-size:13px;padding:10px;color:var(--accent);background:var(--soft);border:0;border-radius:9px;text-align:left}
+#ledger .tx-table thead th {background:transparent}
+#ledger tbody tr:not(.history-date) {touch-action:pan-y pinch-zoom}
+#ledger tr.swipe-delete {background:var(--warning-bg)}
+#ledger tr.swipe-edit {background:var(--accentbg)}
+#ledger tr.swipe-edit button[data-action="edit-transaction"],#ledger tr.swipe-delete button[data-action="delete-transaction"] {background:var(--card);border-color:currentColor}
+@container(max-width:710px){
+ .tx-table tr.history-date {display:block;border:0;padding:6px 0 0}
+ .tx-table .history-date th {display:block;width:100%}
+}
+@media(max-width:1030px){
+ .ledger-filters {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ .ledger-filters label {grid-column:auto}
+ .ledger-filters select {font-size:14px}
+}
+@media(max-width:600px){
+ .ledger-tools {margin-bottom:11px}
+ .ledger-filters {grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+ .ledger-filters label {grid-column:1/-1}
+ #orderFilter {grid-column:1/-1}
+ .history-period {margin-bottom:12px;width:100%}
+ .history-period button {flex:auto;font-size:12px;padding-inline:5px}
+ .date-range input {padding-inline:5px;font-size:14px}
+ .ledger-filters select {padding-left:8px}
+}
+@media(max-width:365px){.date-range {grid-template-columns:minmax(0,1fr)}}
+
+#historyPager {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:20px}
+#historyPager span {font-size:13px;color:var(--muted)}
+#historyPager button {font-size:13px}
+#ledger {scroll-margin-top:16px}
+.tx-grouped .transaction-time:before {content:none}
