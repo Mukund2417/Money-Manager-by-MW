@@ -4,7 +4,7 @@ Last checked: 2026-12-12. The production URL checks below refer to the former `m
 
 ## Trust boundaries
 
-- Static assets are in `site/`; the public build copies seven explicitly named files into `dist/`.
+- The public build copies only the listed files from `site/` into `dist/`, preserving the `css/`, `js/` and `icons/` subdirectories. See [the build allowlist](scripts/build-public.ps1).
 - `PRIVATE-import.json` is personal financial data. It is excluded by `.gitignore` and is outside the public build source directory. Git metadata and an origin remote exist; inspect staged files before each push.
 - Cloud mode uses Supabase Auth in the browser and a same-origin Pages Function for workspace operations. The Function verifies the token with Supabase Auth, derives the row owner from the verified user, then calls PostgREST using that user's JWT so RLS remains active. It uses no service-role/secret key. A Durable Object-backed request limiter is deployed to block a hashed client IP for 30 minutes after more than 30 requests in a rolling 10-second window. The production homepage and protected API were smoke-checked, but the ban threshold/timing was not triggered live to avoid blocking the operator IP. Cross-account RLS verification and staging remain unverified.
 - The app no longer exposes an unauthenticated local workspace. Legacy localStorage finance data from earlier versions may remain unencrypted in the browser, but this version does not load or display it.

@@ -22,7 +22,7 @@ Open the Money Manager by MW project in Supabase Dashboard → **Authentication 
 | Username | `resend` |
 | Password | Your Resend API key (`re_...`) |
 
-Save the SMTP settings. Do not add this key to `site/config.js`, `.dev.vars`, source code, or GitHub Actions. Supabase sends confirmation and password-reset emails using this server-side SMTP configuration.
+Save the SMTP settings. Do not add this key to `site/js/config.js`, `.dev.vars`, source code, or GitHub Actions. Supabase sends confirmation and password-reset emails using this server-side SMTP configuration.
 
 ## 3. Raise Supabase's email rate limit carefully
 

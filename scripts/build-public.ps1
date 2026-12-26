@@ -12,7 +12,13 @@ if ($outputFullPath -ne $expectedOutput) {
     throw 'OutputDirectory must be the repository dist directory.'
 }
 
-$publicFiles = @('index.html', 'style.css', 'palette.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', '_headers', '_routes.json', '404.html')
+# Paths are relative to site/ and are preserved in dist/.
+$publicFiles = @(
+    'index.html', '404.html', 'manifest.webmanifest', '_headers', '_routes.json',
+    'css/palette.css', 'css/style.css', 'css/dashboard.css', 'css/ledger.css',
+    'js/config.js', 'js/ledger.js', 'js/dashboard.js', 'js/app.js',
+    'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
+)
 foreach ($file in $publicFiles) {
     $source = Join-Path $siteRoot $file
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
@@ -20,22 +26,29 @@ foreach ($file in $publicFiles) {
     }
 }
 
-$config = Get-Content -Raw -LiteralPath (Join-Path $siteRoot 'config.js')
+$config = Get-Content -Raw -LiteralPath (Join-Path $siteRoot 'js/config.js')
 if ($config -match '(?i)(sb_secret_|service_role|postgres(?:ql)?://|-----BEGIN .*PRIVATE KEY-----)') {
-    throw 'A private credential pattern was found in site/config.js. Remove it and rotate the exposed credential.'
+    throw 'A private credential pattern was found in site/js/config.js. Remove it and rotate the exposed credential.'
 }
 
 if (Test-Path -LiteralPath $outputFullPath) {
+    if ((Get-Item -LiteralPath $outputFullPath).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'Refusing to rebuild a linked dist directory.'
+    }
     Remove-Item -LiteralPath $outputFullPath -Recurse -Force
 }
 New-Item -ItemType Directory -Path $outputFullPath | Out-Null
 foreach ($file in $publicFiles) {
-    Copy-Item -LiteralPath (Join-Path $siteRoot $file) -Destination (Join-Path $outputFullPath $file)
+    $destination = Join-Path $outputFullPath $file
+    New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $siteRoot $file) -Destination $destination
 }
 
-$actualFiles = @(Get-ChildItem -LiteralPath $outputFullPath -File | ForEach-Object Name | Sort-Object)
+$actualFiles = @(Get-ChildItem -LiteralPath $outputFullPath -File -Recurse -Force |
+    ForEach-Object { $_.FullName.Substring($outputFullPath.Length + 1).Replace('\', '/') } |
+    Sort-Object)
 $expectedFiles = @($publicFiles | Sort-Object)
-if (Compare-Object -ReferenceObject $expectedFiles -DifferenceObject $actualFiles) {
+if (Compare-Object -ReferenceObject $expectedFiles -DifferenceObject $actualFiles -CaseSensitive) {
     throw 'Public output does not match the explicit file allowlist.'
 }
 

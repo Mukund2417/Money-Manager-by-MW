@@ -12,7 +12,7 @@ Money Manager by MW is a responsive, INR-first personal finance workspace. Peopl
 | Layer | Technology |
 | --- | --- |
 | Frontend | Static HTML, CSS, and vanilla JavaScript in `site/`; no React or application build step |
-| UI theme | Translucent deep-green glass surfaces with pale sage and muted teal accents in `site/palette.css`; desktop sidebar, mobile navigation drawer, and a floating Add expense button |
+| UI theme | Translucent deep-green glass surfaces with pale sage and muted teal accents in `site/css/palette.css`; desktop sidebar, mobile navigation drawer, and a floating Add expense button |
 | Mobile install | Progressive Web App manifest and Android/iOS icons; installs from Android Chrome or the iOS/iPadOS Share menu |
 | Authentication | Supabase Auth (email/password) |
 | Database | Supabase PostgreSQL; `public.finance_workspaces` stores one versioned JSONB workspace per user |
@@ -22,11 +22,11 @@ Money Manager by MW is a responsive, INR-first personal finance workspace. Peopl
 | CI/CD | GitHub Actions has a deployment workflow; Cloudflare deployment needs the GitHub Actions secrets and API token scopes configured correctly |
 | Libraries | Supabase browser client loaded from jsDelivr; currently configured through a floating major-version URL |
 
-Source files: `site/`, `functions/api/workspace.js`, `schema.sql`, `rate-limiter/`, and `.github/workflows/`.
+Source files: `site/`, `functions/api/workspace.js`, `supabase/schema.sql`, `rate-limiter/`, and `.github/workflows/`.
 
 ## Data privacy and security
 
-- PostgreSQL row-level security policies in `schema.sql` restrict authenticated users to the row whose `user_id` matches `auth.uid()`.
+- PostgreSQL row-level security policies in `supabase/schema.sql` restrict authenticated users to the row whose `user_id` matches `auth.uid()`.
 - The Pages Function validates the caller's token with Supabase Auth and uses that caller token for database requests. It is not designed to expose a service-role key.
 - Workspace API replies are marked private and no-store. The API validates workspace shape and has a 10 MB request body ceiling.
 - The mobile PWA has no service worker or offline cache, so it does not intentionally cache private workspace/API data for offline use.
@@ -65,7 +65,7 @@ Supabase connection guide: <https://supabase.com/docs/guides/database/connecting
 
 ### Latest local application export found today
 
-[`PRIVATE-import.json`](./PRIVATE-import.json) is a valid JSON application export modified **17 December 2026 at 01:56** local time. It contains 10 transactions, 2 budgets, and 1 goal. The file is excluded from Git and the public website build. Keep it private.
+`PRIVATE-import.json` is a valid JSON application export modified **17 December 2026 at 01:56** local time. It contains 10 transactions, 2 budgets, and 1 goal. The file is excluded from Git and the public website build. Keep it private.
 
 This is the newest local backup file found in the project, **not a newly downloaded full Supabase database backup**. To create a fresh user-workspace export after signing in, use the website's **Settings → Download JSON backup**. This is the easiest backup for importing into Money Manager by MW again.
 
@@ -95,7 +95,7 @@ Changes committed and pushed to the connected GitHub repository can trigger GitH
 
 ## Supabase email delivery with Resend
 
-Supabase's built-in sender currently has a project-wide limit of 2 messages per hour. The project is compatible with a custom SMTP sender such as Resend; no Resend API call or key belongs in the frontend. Set up a verified domain in Resend, then enter Resend SMTP values in Supabase **Authentication → SMTP Settings** and adjust **Authentication → Rate Limits** as needed. A verified sending domain requires control of its DNS; the Cloudflare Pages hostname is not itself a domain the project owner controls. See [`site/SUPABASE-RESEND-SETUP.md`](site/SUPABASE-RESEND-SETUP.md) for exact values and steps. The API key is not stored in this repository.
+Supabase's built-in sender currently has a project-wide limit of 2 messages per hour. The project is compatible with a custom SMTP sender such as Resend; no Resend API call or key belongs in the frontend. Set up a verified domain in Resend, then enter Resend SMTP values in Supabase **Authentication → SMTP Settings** and adjust **Authentication → Rate Limits** as needed. A verified sending domain requires control of its DNS; the Cloudflare Pages hostname is not itself a domain the project owner controls. See [the Supabase and Resend setup guide](supabase-resend-setup.md) for exact values and steps. The API key is not stored in this repository.
 
 ## Install on mobile
 

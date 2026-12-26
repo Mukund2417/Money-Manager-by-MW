@@ -2,7 +2,9 @@ name: Verify Money Manager by MW
 
 on:
   push:
+    branches-ignore: [main, master, production]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,20 +15,21 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
-          node --check site/app.js
-          node --check site/config.js
-          node --check functions/api/workspace.js
-          node --check tests/worker.test.mjs
-          node --check tests/transaction-time.test.mjs
-          node --check tests/auth.test.mjs
-          node --check scripts/audit.mjs
-      - name: Run API, transaction and authentication tests
-        run: node --test tests/worker.test.mjs tests/transaction-time.test.mjs tests/auth.test.mjs
-      - name: Run static security audit
-        run: node scripts/audit.mjs
+          foreach ($file in (Get-ChildItem -Path site,functions,scripts,tests,rate-limiter/src -Recurse -File -Include *.js,*.mjs)) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Run all tests
+        run: node --test "tests/*.test.mjs"
       - name: Build and verify the public asset allowlist
         shell: pwsh
         run: ./scripts/build-public.ps1
+      - name: Run static security audit
+        run: node scripts/audit.mjs

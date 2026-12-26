@@ -13,7 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
   deploy:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -42,10 +45,11 @@ jobs:
             https://money-manager-by-mw.pages.dev/ -o "$RUNNER_TEMP/money-manager-home.html"
           grep -q '<title>Money Manager by MW' "$RUNNER_TEMP/money-manager-home.html"
           # Wait for the new assets to reach the production hostname.
-          for file in app.js palette.css; do
+          for asset in dist/index.html dist/js/*.js dist/css/*.css dist/manifest.webmanifest; do
+            file="${asset#dist/}"
             for attempt in {1..6}; do
-              if curl -fsS --max-time 15 "https://money-manager-by-mw.pages.dev/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/$file" &&
-                 cmp -s "dist/$file" "$RUNNER_TEMP/$file"; then
+              if curl -fsSL --max-time 15 "https://money-manager-by-mw.pages.dev/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/checked-asset" &&
+                 cmp -s "$asset" "$RUNNER_TEMP/checked-asset"; then
                 echo "Verified $file against the build"
                 break
               fi

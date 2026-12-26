@@ -1,0 +1,72 @@
+/* History and export controls */
+.ledger-tools,.ledger-summary {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ledger-tools {justify-content:space-between;margin-bottom:18px}
+.ledger-card svg,.tx-icon svg,.tx-controls svg {width:18px;height:18px}
+.ledger-filters {display:grid;grid-template-columns:minmax(0,2fr) minmax(125px,1fr) minmax(150px,1fr);gap:10px}
+.ledger-filters label {position:relative;display:flex;align-items:center}
+.ledger-filters svg {position:absolute;left:12px;color:var(--muted);pointer-events:none}
+.ledger-filters input {padding-left:39px}
+.ledger-summary {color:var(--muted);font-size:13px;margin:12px 0 8px}
+.ledger-summary button {min-height:40px;padding:6px 9px;color:var(--accent);font-size:13px}
+#clearFilters {border-color:transparent}
+#exportMatches {margin-left:auto}
+
+/* Compact rows are based on the available space inside each card. */
+.tx-list {container-type:inline-size;min-width:0}
+.tx-table th {background:var(--soft)}
+.tx-table th:first-child {border-radius:10px 0 0 10px}
+.tx-table th:last-child {border-radius:0 10px 10px 0}
+.tx-table td,.tx-table th {overflow-wrap:anywhere}
+.tx-table td:first-child {width:36%}
+.tx-table td {font-size:13px}
+.tx-table td:first-child strong {display:block;font-size:14px;font-weight:600}
+.tx-table .tx-amount,.tx-table .tx-controls {text-align:right}
+.tx-table td.tx-amount {font-size:14px;font-weight:650}
+.tx-table .tx-controls {width:100px}
+.tx-controls div,.tx-item {display:flex;gap:10px;align-items:center;min-width:0}
+.tx-controls div {gap:2px;justify-content:flex-end}
+.tx-icon {width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--accent)}
+.tx-income .tx-icon {background:var(--accentbg)}
+.tx-transfer .tx-icon {color:var(--muted)}
+.tx-income .tx-amount {color:var(--success)}
+.tx-expense .tx-amount {color:var(--danger)}
+.tx-short-category {display:none}
+.transaction-time {display:block}
+.tx-controls button {width:40px;padding:0;border:1px solid transparent;background:transparent;color:var(--muted)}
+.tx-controls button[data-action="delete-transaction"] {color:var(--danger)}
+.saved-transaction {background:var(--accentbg)}
+@container (max-width:710px) {
+  .tx-table,.tx-table tbody {display:block}
+  .tx-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tx-table tr {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,max-content);
+    gap:3px 9px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start;
+  }
+  .tx-table tr:last-child {border-bottom:0;padding-bottom:0}
+  .tx-table td,.tx-table td:first-child {display:block;padding:0;width:auto;min-width:0;border:none}
+  .tx-table .tx-item {align-items:flex-start}
+  .tx-table .tx-item>div {min-width:0}
+  .tx-table .tx-category {display:none}
+  .tx-short-category {display:inline}
+  .tx-table.tx-dated td:nth-child(2) {grid-area:2/1;margin-left:46px;color:var(--muted);font-size:12px}
+  .tx-dated .transaction-time {display:inline}
+  .tx-dated .transaction-time:before {content:' · '}
+  .tx-table td.tx-amount {grid-area:1/2;max-width:36cqi;justify-self:end}
+  .tx-table .tx-controls {grid-area:2/2;align-self:end;width:auto;margin:-9px 0 -6px}
+  .tx-table.tx-editable tr {row-gap:10px}
+}
+@container (max-width:340px) {
+  .tx-table tr {column-gap:5px}
+  .tx-table .tx-icon {display:none}
+  .tx-table.tx-dated td:nth-child(2) {margin-left:0}
+  .tx-table td.tx-amount {font-size:13px}
+}
+@media(max-width:700px){
+  .ledger-filters {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px}
+  .ledger-filters label {grid-column:1/-1}
+  .ledger-filters select {padding-inline:7px;font-size:14px}
+  .ledger-summary {gap:4px;font-size:12px}
+  .ledger-summary button {font-size:12px;padding-inline:6px}
+  .ledger-tools .primary {display:none}
+  #clearFilters {order:1}
+}

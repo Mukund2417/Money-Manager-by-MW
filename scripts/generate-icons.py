@@ -25,6 +25,7 @@ def make_icon(size: int, apple: bool = False) -> Image.Image:
     return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
-site = Path(__file__).resolve().parents[1] / "site"
+icons = Path(__file__).resolve().parents[1] / "site" / "icons"
+icons.mkdir(exist_ok=True)
 for filename, size, apple in (("icon-192.png", 192, False), ("icon-512.png", 512, False), ("apple-touch-icon.png", 180, True)):
-    make_icon(size, apple).save(site / filename, optimize=True)
+    make_icon(size, apple).save(icons / filename, optimize=True)

@@ -9,6 +9,7 @@ PRIVATE-import.json
 .wrangler/
 
 # Generated deployment output and local tooling
+/.codex-attachments/
 /dist/
 /node_modules/
 npm-debug.log*

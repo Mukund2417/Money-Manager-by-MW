@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
+const source = ['ledger.js', 'dashboard.js', 'app.js']
+  .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 
 function app() {
   const elements = new Map();
@@ -116,4 +117,86 @@ test('a failed save leaves the active month and the open editor alone', async ()
   await run("$('#editForm').onsubmit({preventDefault(){},target:form})");
   assert.equal(run('month'), '2024-07');
   assert.equal(run('view'), 'home');
+});
+
+test('daily allowance protects savings and leaves today’s unspent amount available', () => {
+  const { run } = app();
+  run('state.profile.savingsTarget=1000;state.profile.monthlyIncome=36000');
+  const budget = run("adaptiveDailyBudget({balance:6800,daily:200},'2026-12-26')");
+  assert.equal(budget.todayLimit, 1000);
+  assert.equal(budget.remainingToday, 800);
+  assert.equal(budget.perDayAfterToday, 1000);
+  assert.equal(budget.daysAfterToday, 5);
+  assert.equal(budget.available, 5800);
+  const over = run("adaptiveDailyBudget({balance:5500,daily:1500},'2026-12-26')");
+  assert.equal(over.remainingToday, -500);
+  assert.equal(over.perDayAfterToday, 900);
+});
+
+test('allowance respects caps, leap day, exhausted reserves and fractional rupees', () => {
+  const { run } = app();
+  run('state.profile.dailyBudget=250');
+  const capped = run("adaptiveDailyBudget({balance:3000,daily:220},'2024-02-28')");
+  assert.equal(capped.remainingToday, 30);
+  assert.equal(capped.daysAfterToday, 1);
+  assert.equal(capped.perDayAfterToday, 250);
+  const end = run("adaptiveDailyBudget({balance:33.31,daily:0},'2024-02-29')");
+  assert.equal(end.remainingToday, 33.31);
+  assert.equal(end.perDayAfterToday, 0);
+  const small = run("adaptiveDailyBudget({balance:100,daily:0},'2024-02-27')");
+  assert.equal(small.todayLimit, 33.33);
+  assert.equal(small.perDayAfterToday, 33.33);
+  run('state.profile.savingsTarget=5000');
+  const exhausted = run("adaptiveDailyBudget({balance:2500,daily:500},'2024-02-27')");
+  assert.equal(exhausted.perDayAfterToday, 0);
+  assert.equal(exhausted.remainingToday, -500);
+});
+
+test('daily chart passes through a whole month in either direction without gaps or duplicates', () => {
+  const { run } = app();
+  run("month='2024-01'; $('#weekly [aria-pressed=\"true\"]').focus=()=>{}");
+  const dates = html => Array.from(html.matchAll(/data-daily-date="2024-01-(\d+)"/g), match => Number(match[1]));
+  const last = dates(run('weekPanel(stats())'));
+  const all = [...last];
+  for (let i=0; i<4; i++) all.unshift(...dates(run("changeWeek(-1);$('#weekly').innerHTML")));
+  assert.deepEqual(all, Array.from({length:31}, (_, i) => i+1));
+  const forward = dates(run("$('#weekly').innerHTML"));
+  for (let i=0; i<4; i++) forward.push(...dates(run("changeWeek(1);$('#weekly').innerHTML")));
+  assert.deepEqual(forward, all);
+});
+
+test('CSV matches the displayed period and filters, while full export includes older months', () => {
+  const { run } = app();
+  run(`month='2024-02';const row={date:'2024-02-01',description:'=Tea',amount:95,type:'expense',method:'UPI',account:'bank',category:'Food'};
+    state.transactions=[row,{...row,description:'Tea with lunch',category:'Other'},{...row,description:'Tea in January',date:'2024-01-01'},{...row,description:'Coffee'}];
+    filters={type:'expense',category:'Food',search:' tEa '};
+    let exported='';download=(name,body)=>{exported=body};csv(true)`);
+  assert.equal(run('matchingTransactions().length'), 1);
+  assert.match(run('exported'), /"'=Tea"/);
+  assert.doesNotMatch(run('exported'), /January|lunch|Coffee/);
+  run('csv()');
+  assert.match(run('exported'), /Tea in January/);
+  assert.equal(run('exported').split('\r\n').length, 5);
+});
+
+test('reports sort category totals, escape labels and handle an empty month', () => {
+  const { run } = app();
+  const markup = run('categoryBreakdown({spent:100,group:{"<books>":30,Groceries:70}})');
+  assert.ok(markup.indexOf('Groceries') < markup.indexOf('&lt;books&gt;'));
+  assert.match(markup, /70%/);
+  assert.doesNotMatch(markup, /<books>/);
+  assert.equal(run('categoryBreakdown({spent:0})'), '');
+});
+
+test('resuming Home across New Year advances the current month and preserves history browsing', () => {
+  const { run } = app();
+  run(`user={id:'demo'};
+    const find=document.querySelector;
+    document.querySelector=s=>s==='#startForm'?null:find(s);
+    localDate=()=>'2024-01-01';
+    lastLocalDay='2023-12-31';month='2023-12';refreshHomeDate()`);
+  assert.equal(run('month'),'2024-01');
+  assert.equal(run('reportYear'),2024);
+  run("lastLocalDay='2023-12-31';month='2023-11';refreshHomeDate()");
+  assert.equal(run('month'),'2023-11');
 });

@@ -1,5 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -8,7 +8,9 @@ const pass = message => console.log(`PASS ${message}`);
 const read = path => readFile(join(root, path), 'utf8');
 
 const [config, sql, ignore, headers, html, api, app] = await Promise.all([
-  read('site/config.js'), read('schema.sql'), read('.gitignore'), read('site/_headers'), read('site/index.html'), read('functions/api/workspace.js'), read('site/app.js')
+  read('site/js/config.js'), read('supabase/schema.sql'), read('.gitignore'),
+  read('site/_headers'), read('site/index.html'), read('functions/api/workspace.js'),
+  read('site/js/app.js')
 ]);
 
 if (/\b(sb_secret_|service_role|postgres(?:ql)?:\/\/|-----BEGIN .*PRIVATE KEY-----)/i.test(config)) fail('public config has a private credential pattern');
@@ -39,18 +41,43 @@ else fail('frontend public API key validation is incomplete');
 if (!/<script\b[^>]*>[^<]+/i.test(html)) pass('HTML has no inline script blocks');
 else fail('HTML includes inline script content');
 
+// Compare exact paths, including case, even when the local filesystem ignores case.
+async function checkAssets(directory, files) {
+  const references = new Set();
+  for (const page of ['index.html', '404.html']) {
+    const markup = await read(join(directory, page));
+    for (const [, url] of markup.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)) {
+      references.add(url);
+    }
+  }
+  const manifest = JSON.parse(await read(join(directory, 'manifest.webmanifest')));
+  for (const icon of manifest.icons) references.add(icon.src);
+  const missing = [];
+  for (const url of references) {
+    const asset = new URL(url, 'https://app.local/');
+    if (asset.origin === 'https://app.local' && !files.has(asset.pathname.slice(1))) missing.push(url);
+  }
+  if (missing.length) fail(`missing assets in ${directory}: ${missing.join(', ')}`);
+  else pass(`HTML and app icon paths resolve in ${directory}/`);
+}
+
 const privatePatterns = [/sb_secret_[A-Za-z0-9_-]{10,}/i, /service_role/i, /postgres(?:ql)?:\/\/[^\s"']+/i, /-----BEGIN [A-Z ]*PRIVATE KEY-----/i];
 let scanned = 0;
 const sourceDirectories = ['site', 'functions'];
-try { await readdir(join(root, 'dist')); sourceDirectories.push('dist'); } catch { /* Build is run after the audit in CI. */ }
+try { await readdir(join(root, 'dist')); sourceDirectories.push('dist'); }
+catch (error) { if (error.code !== 'ENOENT') throw error; }
 for (const directory of sourceDirectories) {
-  const files = await readdir(join(root, directory), { withFileTypes: true, recursive: true });
+  const base = join(root, directory);
+  const files = await readdir(base, { withFileTypes: true, recursive: true });
+  const paths = new Set();
   for (const entry of files) {
     if (!entry.isFile()) continue;
-    const filePath = join(root, directory, entry.parentPath.slice(join(root, directory).length + 1), entry.name);
+    const filePath = join(entry.parentPath, entry.name);
+    paths.add(relative(base, filePath).split(sep).join('/'));
     const body = await readFile(filePath, 'utf8');
     scanned++;
     if (privatePatterns.some(pattern => pattern.test(body))) fail(`known private credential pattern found in ${filePath.slice(root.length)}`);
   }
+  if (directory === 'site' || directory === 'dist') await checkAssets(directory, paths);
 }
 if (!process.exitCode) pass(`scanned ${scanned} source and built files for common private credential patterns`);
