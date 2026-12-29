@@ -16,9 +16,19 @@ if ($outputFullPath -ne $expectedOutput) {
 $publicFiles = @(
     'index.html', '404.html', 'guide.html', 'offline.html', 'sw.js', 'manifest.webmanifest', '_headers', '_routes.json',
     'css/palette.css', 'css/style.css', 'css/dashboard.css', 'css/ledger.css', 'css/features.css',
-    'js/config.js', 'js/offline.js', 'js/security.js', 'js/planning.js', 'js/ledger.js', 'js/dashboard.js', 'js/app.js',
-    'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
+    'js/config.js', 'js/offline.js', 'js/security.js', 'js/planning.js', 'js/ledger.js', 'js/dashboard.js', 'js/reports.js', 'js/app.js',
+    'js/Roboto.OFL.txt', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 )
+$pdfFiles = @{
+    'js/pdfmake.min.js' = 'node_modules/pdfmake/build/pdfmake.min.js'
+    'js/vfs_fonts.js' = 'node_modules/pdfmake/build/vfs_fonts.js'
+    'js/pdfmake.LICENSE.txt' = 'node_modules/pdfmake/LICENSE'
+}
+foreach ($source in $pdfFiles.Values) {
+    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $source) -PathType Leaf)) {
+        throw "Missing PDF dependency: $source. Run npm ci --ignore-scripts before building."
+    }
+}
 foreach ($file in $publicFiles) {
     $source = Join-Path $siteRoot $file
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
@@ -43,11 +53,14 @@ foreach ($file in $publicFiles) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $siteRoot $file) -Destination $destination
 }
+foreach ($file in $pdfFiles.Keys) {
+    Copy-Item -LiteralPath (Join-Path $repoRoot $pdfFiles[$file]) -Destination (Join-Path $outputFullPath $file)
+}
 
 $actualFiles = @(Get-ChildItem -LiteralPath $outputFullPath -File -Recurse -Force |
     ForEach-Object { $_.FullName.Substring($outputFullPath.Length + 1).Replace('\', '/') } |
     Sort-Object)
-$expectedFiles = @($publicFiles | Sort-Object)
+$expectedFiles = @(($publicFiles + @($pdfFiles.Keys)) | Sort-Object)
 if (Compare-Object -ReferenceObject $expectedFiles -DifferenceObject $actualFiles -CaseSensitive) {
     throw 'Public output does not match the explicit file allowlist.'
 }

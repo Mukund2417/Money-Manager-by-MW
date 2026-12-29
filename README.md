@@ -19,7 +19,7 @@ Money Manager by MW is a personal finance web app for recording transactions and
 - Create an account with a full name, email address and password. Google sign-in is available when enabled in Supabase.
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Schedule bills and income in Planner. Choose in-app reminders or automatic ledger entries, review skipped dates and add custom expense categories. No payments are initiated.
-- Find expenses by note, explore the monthly spending calendar, estimate savings dates and print reports or save PDFs through the browser.
+- Find expenses by note, explore the monthly spending calendar, estimate savings dates and print or download monthly and yearly reports. PDFs are generated on your device using a self-hosted copy of pdfmake loaded on demand.
 - Enable encrypted offline expense entry on a trusted device. Unlock pending entries after connecting to sync them to the same account.
 - Set up authenticator-based two-step verification, review devices and sign out other sessions.
 - Import or export a JSON workspace backup and review up to seven earlier server versions.
@@ -82,7 +82,7 @@ The frontend runs without bundling. The test suite uses PGlite for local Postgre
 └── wrangler.toml            # Cloudflare Pages configuration
 ```
 
-Edit the website in [`site/`](site/). Run `./scripts/build-public.ps1` to rebuild `dist/`. The build preserves the folder layout and copies only files listed in [the build script](scripts/build-public.ps1). Add any new public asset there as well.
+Edit the website in [`site/`](site/). Run `npm ci --ignore-scripts` on first setup and after dependency changes. Run `./scripts/build-public.ps1` to rebuild `dist/`. The build preserves the folder layout and copies only files listed in [the build script](scripts/build-public.ps1). Add any new public asset there as well.
 
 Keep `PRIVATE-import.json` and `.dev.vars` private at the project root. Git ignores these local files and the generated `dist/` directory.
 
@@ -129,6 +129,7 @@ npx wrangler dev --config rate-limiter/wrangler.jsonc
 Build and run Pages in a second terminal:
 
 ```powershell
+npm ci --ignore-scripts
 ./scripts/build-public.ps1
 npx wrangler pages dev dist --do IP_RATE_LIMITER=IpRateLimiter@md-finance-ip-limiter
 ```

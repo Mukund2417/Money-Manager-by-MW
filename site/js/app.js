@@ -384,12 +384,12 @@ function budgetRows(s){
  }).join('')||'<div class="empty">No budgets for this month.</div>';
 }
 function reports(){
- const toolbar=`<div class="reporttoolbar"><button type="button" data-action="print-report">Print / PDF</button><div class="reporttabs" role="group" aria-label="Report period"><button type="button" data-action="report-month" class="${reportMode==='month'?'selected':''}" aria-pressed="${reportMode==='month'}">Monthly</button><button type="button" data-action="report-year" class="${reportMode==='year'?'selected':''}" aria-pressed="${reportMode==='year'}">Yearly</button></div>${reportMode==='year'?`<div class="periodnav"><button type="button" data-action="year-prev" aria-label="Previous year">‹</button><input id="reportYear" type="number" min="2000" max="2100" value="${reportYear}" aria-label="Report year"><button type="button" data-action="year-next" aria-label="Next year">›</button></div>`:''}</div>`;
+ const toolbar=reportToolbar();
  if(reportMode==='month'){
-  const s=stats(),label=new Date(Number(month.slice(0,4)),Number(month.slice(5))-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const s=stats(),label=reportMonthLabel();
   return `${toolbar}<div class="cards">${metric('Expenses',money(s.spent),label+' · recorded expenses')}${metric('Income',money(s.income),label+' · recorded income')}${metric('Net cash flow',money(s.income-s.spent),'Income minus expenses')}${metric('Transactions',String(s.tx.length),label+' · all transaction types')}</div>${monthlyInsights(s)}${categoryBreakdown(s)}<section class="card">${heading('Transactions in '+esc(label),'Use the month controls above to move between periods.')}${table(sorted(s.tx))}</section>`;
  }
- const year=String(reportYear),yearTx=state.transactions.filter(t=>t.date.startsWith(year)),months=Array.from({length:12},(_,i)=>{const key=`${year}-${String(i+1).padStart(2,'0')}`,tx=yearTx.filter(t=>t.date.startsWith(key)),expenses=sum(tx.filter(t=>t.type==='expense').map(t=>t.amount)),income=sum(tx.filter(t=>t.type==='income').map(t=>t.amount));return{key,label:new Date(reportYear,i,1).toLocaleDateString('en-IN',{month:'short'}),expenses,income,net:income-expenses,count:tx.length};}),yearExpenses=sum(months.map(m=>m.expenses)),yearIncome=sum(months.map(m=>m.income)),max=Math.max(1,...months.map(m=>m.expenses));
+ const {year,yearTx,months,yearExpenses,yearIncome}=yearSummary(),max=Math.max(1,...months.map(m=>m.expenses));
  return `${toolbar}<div class="cards">${metric('Yearly expenses',money(yearExpenses),year+' · recorded expenses')}${metric('Yearly income',money(yearIncome),year+' · recorded income')}${metric('Net cash flow',money(yearIncome-yearExpenses),'Income minus expenses')}${metric('Transactions',String(yearTx.length),year+' · all transaction types')}</div><section class="card reportchartcard">${heading('Monthly spending','Expenses by month · '+year)}<div class="chart monthchart" role="img" aria-label="Monthly expenses for ${year}">${months.map(m=>`<div class="chartcol" title="${m.label}: ${money(m.expenses)}"><span style="height:${m.expenses/max*100}%"></span></div>`).join('')}</div><div class="monthlabels">${months.map(m=>`<span>${m.label}</span>`).join('')}</div></section><section class="card reporttable">${heading('Year breakdown','Select a month to review its transactions.') }<div class="tablewrap"><table><thead><tr><th>Month</th><th>Expenses</th><th>Income</th><th>Net</th><th>Transactions</th><th></th></tr></thead><tbody>${months.map(m=>`<tr><td><strong>${new Date(reportYear,Number(m.key.slice(5))-1,1).toLocaleDateString('en-IN',{month:'long'})}</strong></td><td class="negative">${money(m.expenses)}</td><td class="positive">${money(m.income)}</td><td class="${m.net<0?'negative':'positive'}">${money(m.net)}</td><td>${m.count}</td><td><button type="button" class="iconbtn" data-action="view-month" data-month="${m.key}">View transactions</button></td></tr>`).join('')}</tbody></table></div></section>`;
 }
 function budgets(s){const p=state.profile;return `<div class="cards">${metric('Monthly income plan',money(p.monthlyIncome),'Not automatically credited')}${metric('Fixed expenses plan',money(p.fixed),'Not automatically deducted')}${metric('Planned flexible money',money(p.monthlyIncome-p.fixed),'Before other spending')}${metric('Monthly savings target',money(p.savingsTarget),'Edit in Settings')}</div><section class="card">${heading('Budget envelopes','An expense can count toward more than one budget.','<button class="primary" data-action="add-budget">＋ New budget</button>')}${budgetRows(s)}${state.budgets.filter(b=>b.month===month).map(b=>`<div class="lineitem"><span>${esc(b.name)} · ${esc(b.category)}</span><span><button class="iconbtn" data-action="edit-budget" data-id="${esc(b.id)}">Edit</button> <button class="iconbtn negative" data-action="delete-budget" data-id="${esc(b.id)}">Delete</button></span></div>`).join('')}</section>`;}
@@ -459,6 +459,7 @@ function render(){
  const tabs=insights?`<div class="home-tabs" role="group" aria-label="Insights">${
   ['reports','budgets','goals','planner'].map(key=>`<button type="button" data-action="home-section-${key}" aria-pressed="${homeSection===key}">${sectionTitles[key]}</button>`).join('')}</div>`:'';
  const page=view==='home'?pages[homeSection](s):({transactions,settings})[view](s);
+ clearReportExport();
  $('#content').innerHTML=tabs+page;
  syncSidebar();syncSidebarProfile();
  $('#periodNav').classList.toggle('hidden',view==='settings'||(view==='transactions'&&filters.scope!=='month')||(insights&&(homeSection==='planner'||homeSection==='goals'||(homeSection==='reports'&&reportMode==='year'))));
@@ -671,7 +672,8 @@ $('#content').onclick=async e=>{
  if(!a)return;
  if(a==='sign-out')return signOut();
  if(a.startsWith('secure-'))return securityAction(a);
- if(a==='print-report')return window.print();
+ if(a==='print-report')return printReport();
+ if(a==='download-report')return downloadReport(el);
  if(a==='calendar-day'){
   $$('.spending-calendar button').forEach(b=>b.setAttribute('aria-pressed',String(el===b)));
   $('#calendarDetails').innerHTML=dayDetails(el.dataset.date);
@@ -829,6 +831,7 @@ $('#passwordField').oninput=e=>{if(authMode==='signup')updateStrength(e.target.v
 $('#forgot').onclick=()=>authAction('reset');
 $('#content').addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;if(a.startsWith('home-section-')){homeSection=a.slice('home-section-'.length);render();}else if(a==='report-month'){reportMode='month';render();}else if(a==='report-year'){reportMode='year';reportYear=Number(month.slice(0,4));render();}else if(a==='year-prev'||a==='year-next'){reportYear=Math.max(2000,Math.min(2100,reportYear+(a==='year-prev'?-1:1)));render();}else if(a==='view-month'){historyPage=1;filters=defaultFilters();month=b.dataset.month;reportYear=Number(month.slice(0,4));reportMode='month';$('#month').value=month;navigate('transactions');}});
 function clearWorkspaceUI(){
+ clearReportExport();
  endProtection?.(false);securityPending=false;
  profileDraft=null;
  for(const id of ['#editor','#confirmDialog','#customizeDialog','#accountHelp','#recoveryDialog']){

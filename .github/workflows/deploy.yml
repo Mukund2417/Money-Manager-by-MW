@@ -25,6 +25,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Install build dependencies
+        run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Build public site
         run: pwsh -NoLogo -NoProfile -File ./scripts/build-public.ps1
       - name: Require the live finance records migration

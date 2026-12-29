@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'app.js']
+const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'reports.js', 'app.js']
   .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 const redirect = 'https://money.example.test/';
 

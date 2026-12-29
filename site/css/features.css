@@ -4,7 +4,20 @@
 .planner-lower .lineitem,.schedule-row,.security-group {border-top:1px solid var(--line);padding-block:16px}
 .planner-lower .lineitem:last-child,.schedule-row:last-child,.security-group {padding-bottom:0}
 .planner :is(strong,b),.planner-lower strong,.upcoming p,.monthly-insights strong,.security-group p {overflow-wrap:anywhere}
-.schedule-row {display:grid;gap:8px}
+.schedule-row {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.schedule-title {display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:16px}
+.schedule-title b {flex-shrink:0;max-width:52%;text-align:right}
+.schedule-details {margin-top:6px}
+.schedule-date {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.schedule-date small {background:var(--accentbg);color:var(--accent);border-radius:16px;padding:4px 10px}
+.schedule-date small.negative {background:var(--warning-bg);color:var(--danger)}
+.planner-lower .sectionhead {flex-wrap:wrap}
+.planner-lower .sectionhead>div {flex:1 1 180px}
+.report-actions {display:flex;gap:8px;margin-left:auto}
+.report-actions svg {width:18px;height:18px}
+#reportExport:not([hidden]) {background:var(--accentbg);border-radius:12px;padding:12px 16px;margin-bottom:var(--space)}
+#reportExport a {font-weight:650;color:var(--accent);text-underline-offset:3px}
+#paperReport {display:none}
 .schedule-row p,.upcoming p,.monthly-insights p {font-size:14px}
 .schedule-row small,.reminder-row small {font-weight:600}
 .schedule-row .inline-actions {display:flex;flex-wrap:wrap;gap:6px}
@@ -27,19 +40,34 @@
 #securityMessage:empty {display:none}
 .totp-qr {display:block;justify-self:center;width:min(100%,220px);background:#fff;padding:12px}
 @media (max-width:700px){
- .home-tabs {gap:2px}
- .home-tabs button {padding:7px 2px;min-width:0;font-size:clamp(12px,3.4vw,14px)}
+ .home-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+ .home-tabs button {padding:7px 2px;min-height:44px;min-width:0;font-size:clamp(12px,3.4vw,14px)}
+ .reporttoolbar {display:grid;grid-template-columns:minmax(0,1fr)}
+ .reporttoolbar .periodnav {justify-content:space-between}
+ .report-actions {display:grid;grid-template-columns:1fr 1.65fr;margin:0}
+ .report-actions button {padding-inline:5px;min-height:44px}
  .spending-calendar {gap:4px}
  .spending-calendar button {border-radius:10px;min-height:40px}
  .spending-calendar button small {display:none}
  .spending-calendar button.has-spend::after {content:'';width:4px;height:4px;border-radius:50%;background:currentColor}
- .planner .sectionhead>button {width:100%}
- .schedule-row .inline-actions {width:100%}
- .schedule-row .inline-actions button {flex:auto}
+ .planner-lower,.planner .sectionhead,.planner-lower .sectionhead {display:grid;grid-template-columns:minmax(0,1fr)}
+ .planner .sectionhead button,.planner-lower .sectionhead button {width:100%;min-height:44px}
+ .schedule-details {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ .schedule-row .inline-actions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+ .schedule-row .inline-actions button {grid-column:span 2;min-height:44px;padding-inline:3px}
+ .schedule-row .inline-actions :is([data-action="settle"],[data-action="skip-rule"]),
+ .schedule-row .inline-actions:has(>:nth-child(2):last-child) button {grid-column:span 3}
+ .reminder-row {align-items:flex-start;flex-direction:column;gap:3px}
+ .planner-lower .lineitem>strong {flex:1;min-width:0}
+}
+@media (max-width:500px){
+ .formgrid.schedule-fields {grid-template-columns:minmax(0,1fr)}
+ .schedule-fields label {font-size:14px}
+ .schedule-fields input,.schedule-fields select {width:100%;min-width:0;min-height:46px}
 }
 @media print {
  :root,:root[data-theme] {color-scheme:light;--bg:#fff;--card:#fff;--text:#111;--muted:#444;--accent:#174537;--soft:#eee;--line:#ddd;--shadow:none}
- #appSidebar,#phoneNav,.home-tabs,.reporttoolbar,.headeractions,#sidebarToggle,#notice,#toast,
+ #appSidebar,#phoneNav,.home-tabs,.reporttoolbar,#reportExport,.headeractions,#sidebarToggle,#notice,#toast,
  .sidebar-scrim,.reporttable tr>:last-child,button[data-action^="edit-"],button[data-action^="delete-"] {display:none!important}
  #shell:not(.hidden),#shell main {display:block;margin:0;padding:0;width:100%;max-width:none}
  #shell header {position:static;box-shadow:none}
@@ -47,4 +75,12 @@
  .spending-calendar,.metric,.chart,tr,.lineitem {break-inside:avoid}
  .spending-calendar,.chart {-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .tablewrap {overflow:visible}
+ #shell:has(#paperReport) :is(header,footer),#content:has(#paperReport)>:not(#paperReport) {display:none!important}
+ #paperReport {display:block;font-size:10pt;color:#122d25}
+ #paperReport h1 {margin:4pt 0 12pt}
+ #paperReport h2 {margin:16pt 0 6pt;font-size:13pt;break-after:avoid}
+ #paperReport table {table-layout:fixed}
+ #paperReport th,#paperReport td {padding:6pt 4pt;overflow-wrap:anywhere;white-space:pre-line;vertical-align:top}
+ #paperReport th {color:#164b3b;border-bottom:1pt solid currentColor}
+ #paperReport tr>:last-child {text-align:right}
 }

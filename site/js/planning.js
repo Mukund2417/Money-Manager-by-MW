@@ -90,15 +90,17 @@ function reminderPanel(){
 function planningPage(){
  const list=[...state.recurring].sort((a,b)=>Number(b.active)-Number(a.active)||a.next.localeCompare(b.next));
  return `<section class="card planner">
-  ${heading('Bills & recurring entries','Get reminders here and on Home up to seven days ahead. Automatic entries post when you open or return to the app online. No bank payments are made.','<button class="primary" data-action="add-schedule">New schedule</button>')}
+  ${heading('Bills & recurring entries','See reminders seven days ahead. Automatic entries are recorded when you open the app online. No money is moved.','<button class="primary" data-action="add-schedule">New schedule</button>')}
   ${list.map(r=>{
    const due=r.active&&r.next<=today(),id=esc(r.id);
    const label=!r.active?'Paused or complete':r.next<today()?'Overdue':due?'Due today':r.next<=localDate(7)?'Upcoming':'Scheduled';
    return `<article class="schedule-row">
-    <div class="lineitem"><strong>${esc(r.name)}</strong><b>${money(r.amount)}</b></div>
-    <p>${esc(r.type)} · ${esc(r.frequency)} · ${r.automatic?'Automatic entry':'Reminder only'}</p>
-    <div class="lineitem"><small class="${due?'negative':''}">${label} · ${r.next}</small>
-     <div class="inline-actions">
+    <div class="schedule-title"><strong>${esc(r.name)}</strong><b>${money(r.amount)}</b></div>
+    <p>${r.type==='income'?'Income':'Expense'} · ${esc(r.frequency)} · ${r.automatic?'Automatic entry':'Reminder only'}</p>
+    <div class="lineitem schedule-details">
+     <div class="schedule-date"><small class="${due?'negative':''}">${label}</small>
+      <time datetime="${r.next}">${entryDay.format(new Date(r.next))}</time></div>
+     <div class="inline-actions" role="group" aria-label="Manage ${esc(r.name)}">
       ${due?`<button class="primary" data-action="settle" data-id="${id}">Record</button><button data-action="skip-rule" data-id="${id}">Skip</button>`:''}
       <button data-action="edit-schedule" data-id="${id}">Edit</button>
       ${r.active?`<button data-action="pause-rule" data-id="${id}">Pause</button>`:''}
@@ -115,7 +117,7 @@ function planningPage(){
 }
 function scheduleFields(r){
  const item=r||{name:'',amount:'',next:today(),frequency:'Monthly',type:'expense',method:'UPI',category:categories[0]};
- return `<div class="formgrid"><div class="wide">${field('Description','name','text',item.name,'required maxlength="120"')}</div>
+ return `<div class="formgrid schedule-fields"><div class="wide">${field('Description','name','text',item.name,'required maxlength="120"')}</div>
   ${field('Amount (₹)','amount','number',item.amount,'required min="0.01" max="10000000000" step="0.01"')}
   ${selectField('Entry type','type',['expense','income'],item.type)}
   ${field('Next date (IST)','next','date',item.next,'required')}

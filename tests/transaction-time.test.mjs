@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import pdfMake from 'pdfmake/build/pdfmake.min.js';
+import fonts from 'pdfmake/build/vfs_fonts.js';
 
-const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'app.js']
+pdfMake.addVirtualFileSystem(fonts);
+
+const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'reports.js', 'app.js']
   .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 
 function app() {
@@ -364,4 +368,89 @@ test('older exports get empty planning collections and monthly savings give an e
  assert.match(run('goalForecast({target:100,saved:25,monthly:30})'),/Estimated .*₹30/);
  assert.equal(run('goalForecast({target:100,saved:100})'),'Target reached');
  assert.throws(()=>run("state.categories=[{id:'1',name:'a'},{id:'1',name:'b'}];validate(state)"),/categories/);
+});
+
+test('reports export the selected period, escape print text and exclude transfers from net',()=>{
+ const {run}=app();
+ run(`month='2024-12';reportYear=2024;
+  const purchase={date:'2024-12-10',type:'expense',description:'<Tea>',category:'Food',method:'Cash',account:'cash',amount:45.25,note:'A & B'};
+  state.transactions=[purchase,{...purchase,type:'income',category:'Income',amount:500},
+   {...purchase,type:'transfer',amount:80},{...purchase,date:'2025-01-01',amount:2500,description:'Outside period'}];`);
+ assert.equal(run('reportData().title'),'December 2024');
+ assert.equal(run('reportData().values.join("|")'),'₹45.25|₹500|₹454.75|3');
+ const paper=run('printableReport(reportData())');
+ assert.match(paper,/&lt;Tea&gt;\s*A &amp; B/);
+ assert.doesNotMatch(paper,/Outside period|<Tea>|<button/);
+ assert.match(paper,/Cash to bank/);
+ run("reportMode='year'");
+ assert.equal(run('reportData().key'),'2024');
+ assert.equal(run('reportData().sections[0].rows.length'),12);
+ assert.equal(run('reportData().sections[0].rows[11].slice(1).join("|")'),'₹45.25|₹500|₹454.75|3');
+ assert.equal(run('reportData().sections[0].rows[0][4]'),'0');
+});
+
+test('the bundled PDF engine produces empty, multi-page and annual files',async()=>{
+ const {run}=app();
+ for(const mode of ['empty','month','year']){
+  if(mode==='month')run(`state.transactions=Array.from({length:35},(_,i)=>({
+   date:month+'-01',type:'expense',description:'X'.repeat(108),category:'Other',method:'UPI',amount:i+1
+  }))`);
+  if(mode==='year')run("reportMode='year'");
+  const definition=run('reportPdf(reportData())');
+  const blob=await pdfMake.createPdf(definition).getBlob();
+  assert.equal(blob.type,'application/pdf');
+  const bytes=Buffer.from(await blob.arrayBuffer()).toString('latin1');
+  assert.match(bytes,/^%PDF-/);
+  assert.match(bytes,/%%EOF\s*$/);
+  if(mode==='month')assert.ok(bytes.match(/\/Type \/Page\b/g).length>1);
+ }
+});
+
+test('PDF download offers a working save action, clears its URL and discards stale results',async()=>{
+ const {run,context}=app();
+ const downloads=[],released=[],created=[];
+ const status=context.document.querySelector('#reportExport');
+ status.append=(...items)=>{status.items=items};
+ context.document.createElement=()=>({click(){downloads.push(this.download)}});
+ context.URL={createObjectURL:blob=>{created.push(blob);return 'blob:mock'},revokeObjectURL:url=>released.push(url)};
+ context.pdf=pdfMake;
+ run("month='2024-09';pdfLibrary=Promise.resolve(pdf)");
+ await run('downloadReport({})');
+ assert.deepEqual(downloads,['money-manager-2024-09.pdf']);
+ assert.equal(created[0].type,'application/pdf');
+ assert.equal(status.items[2].href,'blob:mock');
+ assert.equal(status.items[2].target,'_blank');
+ run('clearReportExport()');
+ assert.deepEqual(released,['blob:mock']);
+ await run('const pending=downloadReport({});authEpoch++;pending');
+ assert.equal(created.length,1);
+ run("balanceHidden=true;toast=()=>{};printReport()");
+ await run('downloadReport({})');
+ assert.equal(created.length,1);
+});
+
+test('Planner provides separate mobile schedule controls for due and paused entries',()=>{
+ const {run}=app();
+ run(`const rule={name:'<Phone>',next:today(),type:'expense',amount:300,frequency:'Monthly'};
+  state.recurring=[{...rule,id:'due',active:true},{...rule,id:'paused',active:false}]`);
+ const html=run('planningPage()');
+ assert.match(html,/Manage &lt;Phone&gt;/);
+ assert.match(html,/Due today/);
+ assert.match(html,/Paused or complete/);
+ assert.equal(html.match(/data-action="settle"/g).length,1);
+ assert.equal(html.match(/data-action="edit-schedule"/g).length,2);
+ assert.match(run('scheduleFields()'),/schedule-fields/);
+});
+
+test('Print prepares the selected report before opening the print dialog and explains the fallback',()=>{
+ const {context,run}=app();
+ let sheet='',printed=false;
+ context.document.getElementById=()=>null;
+ context.document.querySelector('#content').insertAdjacentHTML=(_,html)=>{sheet=html};
+ context.window.print=()=>{assert.match(sheet,/December 2024/);printed=true};
+ run("month='2024-12';printReport()");
+ assert.equal(printed,true);
+ delete context.window.print;
+ run("let message='';toast=text=>message=text;printReport()");
+ assert.match(run('message'),/Download PDF/);
 });
