@@ -477,3 +477,52 @@ test('group cards escape titles and keep hidden amounts out of the HTML',async()
  run('balanceHidden=false;render()');
  assert.match(get('#content').innerHTML,/5,678/);
 });
+
+test('group owners must confirm deletion and members only see Leave group',async()=>{
+ const {run,get}=app();
+ run(`
+  user={id:'demo'};view='groups';
+  const demoGroup={id:'trip',title:'Beach <break>',kind:'trip',revision:4,owner:false,me:'a',
+   members:[{id:'a',name:'Alex',active:true},{id:'b',name:'Bina',active:true}],
+   entries:[{id:'e',label:'Food',payer:'a',creator:'a',date:'2024-01-01',amount:100,shares:{a:50,b:50}}]};
+  const calls=[];
+  db.rpc=(name,args)=>({abortSignal:async()=>{
+   calls.push({name,args});
+   return {data:name==='finance_delete_group'?'trip':args.operation==='list'?[]:demoGroup};
+  }});
+  let click;
+  $('#shell').addEventListener=(type,handler)=>{if(type==='click')click=handler};
+  groupWorkspace.bind();
+  const press=(group,id)=>click({target:{closest:()=>({dataset:{group,id}})}});
+  globalThis.FormData=class extends Map{constructor(input){super([['confirmation',input.value]])}};
+  const submit=value=>$('#groupForm').onsubmit({preventDefault(){},target:{value}});
+  toast=message=>$('#toast').textContent=message;
+ `);
+ await run("groupWorkspace.load('trip')");
+ run("press('tab','members')");
+ assert.match(get('#content').innerHTML,/Leave group/);
+ assert.doesNotMatch(get('#content').innerHTML,/Delete group/);
+ run("press('delete-group')");
+ assert.equal(get('#groupDialog').open,false);
+ run("demoGroup.owner=true;render()");
+ assert.match(get('#content').innerHTML,/data-group="delete-group"/);
+ run("demoGroup.archived=true;render();press('delete-group')");
+ assert.equal(get('#groupDialog').open,true);
+ assert.match(get('#groupFields').innerHTML,/Beach &lt;break&gt;/);
+ assert.match(get('#groupFields').innerHTML,/outstanding balances/);
+ assert.equal(get('#groupSubmit').disabled,true);
+ run("press('cancel')");
+ assert.equal(get('#groupDialog').open,false);
+ run("press('delete-group')");
+ await run("submit('NO')");
+ assert.equal(run("calls.some(c=>c.name==='finance_delete_group')"),false);
+ const input=get('#groupFields [name=confirmation]');
+ input.value='DELETE';input.oninput();
+ assert.equal(get('#groupSubmit').disabled,false);
+ await run("submit('DELETE')");
+ assert.deepEqual(JSON.parse(run("JSON.stringify(calls.find(c=>c.name==='finance_delete_group').args)")),
+  {target_group:'trip',expected_revision:4,confirmation:'DELETE'});
+ assert.equal(get('#groupDialog').open,false);
+ assert.match(get('#content').innerHTML,/No groups yet/);
+ assert.equal(get('#toast').textContent,'Group deleted');
+});

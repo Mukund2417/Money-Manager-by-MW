@@ -29,6 +29,7 @@ const groupWorkspace=(()=>{
  const dateField=(value=today())=>field('Date (IST)','date','date',value,`required min="1900-01-01" max="${today()}"`);
  const errorMessages={
   invalid_invite:'This invite expired, was used or was revoked. Ask for a new link.',
+  confirmation_required:'Type DELETE to confirm.',
   already_joined:'You already belong to this group. Open it from Groups & trips.',
   group_unavailable:'This group is no longer available to your account.',
   owner_only:'Only the group owner can do that.',group_archived:'This group is archived.',
@@ -42,9 +43,12 @@ const groupWorkspace=(()=>{
   entry_limit:'This group has reached the limit of 5,000 entries.',invalid_name:'Enter a name.'
  };
 
- async function rpc(operation,payload={}){
+ function rpc(operation,payload={}){
+  return callGroupFunction('finance_groups',{operation,payload});
+ }
+ async function callGroupFunction(method,args){
   const epoch=authEpoch;
-  const {data,error}=await db.rpc('finance_groups',{operation,payload}).abortSignal(AbortSignal.timeout(18000));
+  const {data,error}=await db.rpc(method,args).abortSignal(AbortSignal.timeout(18000));
   if(epoch!==authEpoch||!user)throw Error('Account changed.');
   if(error){
    const message=error.code==='PGRST202'?'Group Finance needs a database update. Personal Finance is still available.':
@@ -176,7 +180,11 @@ const groupWorkspace=(()=>{
     ${g.owner&&!g.archived?button('update','Edit details'):''}
     ${g.owner&&g.inviteOpen?button('revoke','Revoke invitation'):''}
     ${g.owner?button(g.archived?'restore':'archive',g.archived?'Reopen group':'Archive group'):button('leave','Leave group','','negative')}
-   </div>`;
+   </div>
+   ${g.owner?`<div class="group-line group-row group-delete">
+    <p>Remove this group and its shared history for everyone.</p>
+    ${button('delete-group','Delete group','','negative')}
+   </div>`:''}`;
  }
 
  function detail(g){
@@ -209,12 +217,14 @@ const groupWorkspace=(()=>{
   return `<div class="group-page" aria-busy="${loading}">${current?detail(current):renderList()}</div>`;
  }
 
- function form(title,markup,submitLabel,submit){
+ function form(title,markup,submitLabel,submit,destructive=false){
   const dialog=$('#groupDialog');
   $('#groupTitle').textContent=title;
   $('#groupFields').innerHTML=markup;
   $('#groupError').textContent='';
   $('#groupSubmit').textContent=submitLabel;
+  $('#groupSubmit').classList.toggle('primary',!destructive);
+  $('#groupSubmit').classList.toggle('danger-fill',destructive);
   $('#groupSubmit').disabled=false;
   $('#groupForm').onsubmit=async e=>{
    e.preventDefault();
@@ -238,6 +248,32 @@ const groupWorkspace=(()=>{
   };
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;
+ }
+
+ function deleteGroupForm(g){
+  if(!g.owner)return;
+  const outstanding=groupLedger.summary(g).payments.length>0;
+  form('Delete group?',`<p>This permanently deletes <strong>${esc(g.title)}</strong> for every member, including all shared expenses, settlements and invitations. Personal copies stay in each member’s ledger.</p>
+   ${outstanding?'<p class="negative">There are outstanding balances. Deleting the records won’t settle them.</p>':''}
+   <p>You can’t undo this. To keep the history, ${g.archived?'leave this group archived':'archive the group instead'}.</p>
+   ${field('Type DELETE to confirm','confirmation','text','','required autocomplete="off" autocapitalize="characters" spellcheck="false"')}`,
+   'Delete group',async values=>{
+    const confirmation=values.confirmation.trim().toUpperCase();
+    if(confirmation!=='DELETE')throw Error(errorMessages.confirmation_required);
+    if(current!==g||view!=='groups')return;
+    const deleted=await callGroupFunction('finance_delete_group',{
+     target_group:g.id,expected_revision:g.revision,confirmation
+    });
+    if(deleted!==g.id)throw Error('Couldn’t confirm deletion. Refresh your groups.');
+    if(current!==g||view!=='groups')return;
+    dismiss();
+    window.scrollTo?.({top:0});
+    toast('Group deleted');
+    await load();
+   },true);
+  const input=$('#groupFields [name=confirmation]');
+  $('#groupSubmit').disabled=true;
+  input.oninput=()=>{$('#groupSubmit').disabled=saving||input.value.trim().toUpperCase()!=='DELETE';};
  }
 
  async function save(operation,fields={},message='Group updated'){
@@ -416,6 +452,7 @@ const groupWorkspace=(()=>{
   if(key==='tab'){tab=id;return render();}
   if(key==='prev'||key==='next'){page+=key==='prev'?-1:1;render();$('.group-tabs').scrollIntoView?.();return;}
   if(key==='update')return groupForm(g);
+  if(key==='delete-group')return deleteGroupForm(g);
   if(key==='export')return downloadReport(el,()=>report(g));
   const entry=g.entries.find(e=>e.id===id);
   if(balanceHidden&&['copy-share','expense','edit-expense','settle','delete'].includes(key))return toast('Show amounts to work with group expenses.');

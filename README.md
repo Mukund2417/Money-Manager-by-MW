@@ -102,7 +102,7 @@ Keep `PRIVATE-import.json` and `.dev.vars` private at the project root. Git igno
 ### Configure Supabase
 
 1. Create a Supabase project.
-2. Follow the [rollout guide](docs/database-upgrade.md). New projects need the [base schema](supabase/schema.sql), [finance records migration](supabase/migrations/20261226000100_finance_records.sql) and [Group Finance migration](supabase/migrations/20261231000100_group_finance.sql) in order. Projects already at version 2 only need the Group Finance migration.
+2. Follow the [rollout guide](docs/database-upgrade.md). New projects need the [base schema](supabase/schema.sql), [finance records migration](supabase/migrations/20261226000100_finance_records.sql), [Group Finance migration](supabase/migrations/20261231000100_group_finance.sql) and [group deletion migration](supabase/migrations/20261231000200_delete_group.sql) in order. Projects on version 3 only need the last migration.
 3. Set the Supabase project URL and **publishable key** in `site/js/config.js`.
 4. Create `.dev.vars` in the project root if missing and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the local Pages Function.
 5. In Supabase Authentication URL Configuration, set the Site URL to `https://money-manager-by-mw.pages.dev` and allow `https://money-manager-by-mw.pages.dev/**`. Keep the old URL allowed while migrating existing email links.
@@ -145,7 +145,7 @@ The personal database stores separate profiles, accounts, transactions, budgets,
 
 The group workspace calls the authenticated Supabase function `finance_groups`. The function checks membership and two-step authentication before returning group data. Its private tables hold only shared data and membership mappings. It returns group-specific member IDs and display names. Personal backups and resets exclude groups.
 
-The owner can issue one single-use invitation at a time. It expires after seven days. A new link replaces the previous one. A group supports 50 active members and 5,000 entries. Members can edit their expenses, and owners can manage any expense. Only recipients can record or undo receipts. Group members must settle before leaving or being removed. Records involving former members stay visible to the group and are protected from changes. Archived groups are read-only until reopened.
+The owner can issue one single-use invitation at a time. It expires after seven days. A new link replaces the previous one. A group supports 50 active members and 5,000 entries. Members can edit their expenses, and owners can manage any expense. Only recipients can record or undo receipts. Group members must settle before leaving or being removed. Records involving former members stay visible to the group and are protected from changes. Archiving keeps the group history and pauses new activity. The owner can permanently delete an active or archived group from **Members → Delete group** by typing **DELETE**. This removes its shared records and invitations for everyone. Personal copies remain.
 
 Verify the setup in Supabase and the deployed app before relying on production data.
 

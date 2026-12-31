@@ -42,6 +42,8 @@
 .group-entry[open] summary:after {transform:rotate(225deg)}
 .group-row small,.group-entry small {display:block;margin-top:3px}
 .group-row {margin-top:12px;padding-top:14px}
+.group-delete p {flex:1 1 210px}
+.group-delete button {border-color:var(--danger);min-height:44px}
 .group-amount {text-align:right;max-width:200px}
 .group-details {display:grid;gap:10px;padding:16px;margin-bottom:12px;border-radius:14px;background:var(--soft)}
 .group-details p,.group-details button,.group-panel p {font-size:13px}
@@ -73,6 +75,7 @@
  .group-page button,.group-tabs button {min-height:44px}
 }
 @media(max-width:600px){
+ .group-delete button {width:100%}
  #workspaceSwitch button,.group-tabs button {padding:6px 4px;gap:5px;font-size:13px}
  .group-overview>.group-line,.group-intro {display:grid;grid-template-columns:minmax(0,1fr)}
  .group-intro .group-actions,.group-overview .group-actions {display:grid;grid-auto-flow:column;grid-auto-columns:auto}

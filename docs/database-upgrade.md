@@ -1,11 +1,17 @@
 # Database rollout
 
+## Adding owner-only group deletion to version 3
+
+Check the database with `select public.finance_schema_version();`. If it returns 3, apply [the group deletion migration](../supabase/migrations/20261231000200_delete_group.sql) once in Supabase SQL Editor. It installs a new owner-only function without deleting any data. If the version is already 4, skip this migration.
+
+Run `node scripts/check-database.mjs` to confirm version 4 through the project API before publishing. Test deletion only with disposable sample groups. Check that cancellation leaves a group intact, owners can delete archived groups, and personal copies survive. The previous client remains compatible if a deployment needs to be rolled back.
+
 ## Adding Group Finance to version 2
 
-Check the project in Supabase SQL Editor with `select public.finance_schema_version();`. If this returns 2, use the steps here. If it returns 3, skip the migration and verify the deployment check. For an empty database or the original workspace table, complete the personal records upgrade below first.
+Check the project in Supabase SQL Editor with `select public.finance_schema_version();`. If this returns 2, use the steps here. If it returns 3 or 4, use the instructions above. For an empty database or the original workspace table, complete the personal records upgrade below first.
 
 1. Confirm a current backup is available. Run [the entire Group Finance migration](../supabase/migrations/20261231000100_group_finance.sql) once in SQL Editor. It creates three private tables, a balance helper and the authenticated group function. It does not modify personal records.
-2. Verify that `select public.finance_schema_version();` returns 3. Run `node scripts/check-database.mjs` to verify the project API sees the update. The deployment job requires this version.
+2. Verify that `select public.finance_schema_version();` returns 3. Complete the version 4 migration above before the deployment check.
 3. On a preview, use two accounts to test invitation review, a split expense, a partial payment, and **Copy my share**. Confirm an unrelated account cannot see the trip, and test that the invite cannot be reused.
 4. Publish the client only after the checks pass. To roll back the UI, restore the previous Pages deployment and leave the new tables in place. Personal backups exclude group entries. Keep database backups for shared records.
 

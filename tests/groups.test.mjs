@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const sql=path=>readFileSync(new URL('../supabase/'+path,import.meta.url),'utf8');
 const [a,b,c]=[1,2,3].map(i=>'00000000-0000-4000-8000-00000000000'+i);
 
-test('shared groups enforce membership, one-use invitations, split totals, settlements and MFA',async t=>{
+async function groupDatabase(t){
  const db=new PGlite();
  t.after(()=>db.close());
  await db.exec(`create role anon;create role authenticated;create schema auth;
@@ -20,6 +20,11 @@ test('shared groups enforce membership, one-use invitations, split totals, settl
  for(const path of ['schema.sql','migrations/20261226000100_finance_records.sql','migrations/20261231000100_group_finance.sql'])await db.exec(sql(path));
  const login=id=>db.exec(`set role authenticated; set request.uid='${id}';set request.aal='aal1'`);
  const call=async(op,payload={})=>(await db.query('select public.finance_groups($1,$2) as g',[op,payload])).rows[0].g;
+ return {db,login,call};
+}
+
+test('shared groups enforce membership, one-use invitations, split totals, settlements and MFA',async t=>{
+ const {db,login,call}=await groupDatabase(t);
  await db.exec('set role anon');
  assert.equal((await db.query('select public.finance_schema_version() as n')).rows[0].n,3);
  await assert.rejects(call('list'),/permission/);
@@ -90,6 +95,60 @@ test('shared groups enforce membership, one-use invitations, split totals, settl
  await db.exec("set request.aal='aal2'");
  assert.equal((await call('get',{id})).entries.length,2);
  assert.equal((await db.query('select * from public.finance_workspaces')).rows.length,0);
+});
+
+test('only the verified owner can delete a specific group after confirming its latest revision',async t=>{
+ const {db,login,call}=await groupDatabase(t);
+ await login(a);
+ const kept=await call('create',{title:'Keep this one',nickname:'Anu',kind:'group'});
+ const trip=await call('create',{title:'Trip',nickname:'Anu',kind:'trip'});
+ const {id}=trip;
+ const invite=await call('invite',{id,revision:trip.revision});
+ await login(b);
+ const joined=await call('join',{token:invite.token,nickname:'Bina'});
+ const shared=await call('expense',{id,revision:joined.revision,payer:trip.me,label:'Dinner',date:'2024-02-01',
+  amount:10000,shares:{[joined.me]:5000,[trip.me]:5000}});
+ const personal={version:1,profile:{name:'Bina',openingDate:'2024-01-01',opening:50,cash:0},
+  transactions:[{id:'group-share-'+shared.entries[0].id,description:'Dinner',category:'Other',amount:50,
+   date:'2024-02-01',type:'expense',method:'Cash',account:'cash'}],goals:[],budgets:[]};
+ await db.query('insert into public.finance_workspaces(user_id,data,revision) values ($1,$2,1)',[b,personal]);
+ await login(a);
+ const partial=await call('settle',{id,revision:shared.revision,payer:joined.me,amount:1000,date:'2024-02-01'});
+ const pending=await call('invite',{id,revision:partial.revision});
+ await db.exec('reset role');
+ await db.exec(sql('migrations/20261231000200_delete_group.sql'));
+ const remove=async(group=id,rev=pending.revision,confirmation='DELETE')=>
+  (await db.query('select public.finance_delete_group($1,$2,$3) as id',[group,rev,confirmation])).rows[0].id;
+ await db.exec('set role anon');
+ assert.equal((await db.query('select public.finance_schema_version() as n')).rows[0].n,4);
+ await assert.rejects(remove(),/permission/);
+ for(const user of [b,c]){
+  await login(user);
+  await assert.rejects(remove(),/group_unavailable/);
+ }
+ await login(a);
+ await assert.rejects(remove(id,partial.revision),/stale_group/);
+ await assert.rejects(remove(id,null),/stale_group/);
+ await assert.rejects(remove(id,pending.revision,'NO'),/confirmation_required/);
+ await assert.rejects(remove(id,pending.revision,null),/confirmation_required/);
+ assert.equal((await call('get',{id})).entries.length,2);
+ await db.exec(`reset role;insert into auth.mfa_factors values ('${a}','verified')`);
+ await login(a);
+ await assert.rejects(remove(),/sign_in_required/);
+ await db.exec("set request.aal='aal2'");
+ assert.equal(await remove(),id);
+ await assert.rejects(remove(),/group_unavailable/);
+ await assert.rejects(call('preview',{token:pending.token}),/invalid_invite/);
+ assert.deepEqual((await call('list')).map(g=>g.id),[kept.id]);
+ const archived=await call('archive',{id:kept.id,revision:kept.revision});
+ assert.equal(await remove(kept.id,archived.revision),kept.id);
+ await login(b);
+ assert.deepEqual(await call('list'),[]);
+ assert.deepEqual((await db.query('select data from public.finance_workspaces')).rows[0].data.transactions,personal.transactions);
+ await db.exec('reset role');
+ for(const table of ['group_members','group_entries']){
+  assert.equal((await db.query('select count(*) n from mw_private.'+table+' where group_id=$1',[id])).rows[0].n,0);
+ }
 });
 
 const ledger=vm.runInNewContext(readFileSync(new URL('../site/js/group-ledger.js',import.meta.url),'utf8')+';groupLedger');
