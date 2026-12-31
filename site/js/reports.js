@@ -116,20 +116,20 @@ function printReport(){
 window.addEventListener?.('afterprint',()=>document.getElementById('paperReport')?.remove());
 
 let pdfLibrary,reportUrl;
-function loadPdfScript(src){
+function loadScriptAsset(src){
  return new Promise((resolve,reject)=>{
   const script=document.createElement('script');
   script.src=src;
   script.onload=resolve;
-  script.onerror=()=>{script.remove();reject(Error('PDF component unavailable'));};
+  script.onerror=()=>{script.remove();reject(Error('Component unavailable'));};
   document.head.append(script);
  });
 }
 
 function loadPdfLibrary(){
  if(!pdfLibrary){
-  pdfLibrary=loadPdfScript('js/pdfmake.min.js')
-   .then(()=>loadPdfScript('js/vfs_fonts.js'))
+  pdfLibrary=loadScriptAsset('js/pdfmake.min.js')
+   .then(()=>loadScriptAsset('js/vfs_fonts.js'))
    .then(()=>window.pdfMake)
    .catch(error=>{pdfLibrary=null;throw error;});
  }
@@ -141,7 +141,7 @@ function clearReportExport(){
  reportUrl=null;
 }
 
-async function downloadReport(button){
+async function downloadReport(button,getData=reportData){
  if(balanceHidden)return toast('Show amounts before downloading your report.');
  if(button.disabled)return;
  const status=$('#reportExport'),epoch=authEpoch;
@@ -153,7 +153,7 @@ async function downloadReport(button){
  try{
   const pdf=await loadPdfLibrary();
   if(!current())return;
-  const data=reportData();
+  const data=getData();
   const blob=await pdf.createPdf(reportPdf(data)).getBlob();
   if(!current())return;
   reportUrl=URL.createObjectURL(blob);
@@ -169,6 +169,6 @@ async function downloadReport(button){
   // Keep both links available for browsers that require a second user gesture.
   save.click();
  }catch{
-  if(current()&&!reportUrl)status.textContent='Couldn’t create the PDF. Check your connection and retry, or use Print.';
+  if(current()&&!reportUrl)status.textContent='Couldn’t create the PDF. Check your connection and retry.';
  }finally{button.disabled=false;}
 }

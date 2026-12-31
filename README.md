@@ -1,11 +1,14 @@
 # Money Manager by MW
 
-Money Manager by MW is a personal finance web app for recording transactions and reviewing spending over time. Each user signs in to a separate workspace, so one account is intended to access only its own financial records.
+Money Manager by MW combines a private personal ledger with shared group and trip expenses. Sign in once, then use **Personal** or **Groups & trips**. Each workspace keeps its own records.
 
 **Live site:** [money-manager-by-mw.pages.dev](https://money-manager-by-mw.pages.dev)
 
 ## Features
 
+- Create trips with optional dates or ongoing groups. Invite a member by private link or QR code. The app remembers the last workspace on this device for each account.
+- Split expenses equally or enter exact INR amounts for selected members. Review net balances and suggested payments, confirm full or partial receipts and export a group PDF.
+- Choose **Copy my share** on a shared expense to add only your own share to Personal. Reviewing the copy updates the same personal entry. Later group changes and settlements never update a personal ledger automatically.
 - Record expenses, income and transfers. Backdate missed expenses or use **Save & add another** to enter a batch.
 - Search History by month, across all dates or within an inclusive range. Sort by date, amount or category. CSV includes every matching record, even across multiple pages.
 - Swipe right to edit or left to review a deletion. The pencil and bin buttons offer the same actions. Matching dates, amounts, descriptions, accounts and types trigger a duplicate warning.
@@ -15,7 +18,7 @@ Money Manager by MW is a personal finance web app for recording transactions and
 - Keep first-use and profile drafts when switching views in the current tab. Signing out or closing the tab clears the draft.
 - Review conflicting edits when two devices save the same record. The app retries unrelated changes against the latest workspace revision.
 - Check today’s remaining allowance and see what each remaining day can support. Select a bar in the daily chart to inspect its expenses.
-- Confirm deletions and undo the most recent deletion while the ten-second prompt is visible.
+- Confirm personal deletions and undo the most recent personal deletion while the ten-second prompt is visible.
 - Create an account with a full name, email address and password. Google sign-in is available when enabled in Supabase.
 - Install the responsive app on Android or iOS as a Progressive Web App.
 - Schedule bills and income in Planner. Choose in-app reminders or automatic ledger entries, review skipped dates and add custom expense categories. No payments are initiated.
@@ -99,7 +102,7 @@ Keep `PRIVATE-import.json` and `.dev.vars` private at the project root. Git igno
 ### Configure Supabase
 
 1. Create a Supabase project.
-2. For a new database, run [the base schema](supabase/schema.sql) once. On a database with the original workspace table, start directly with the [finance records migration](supabase/migrations/20261226000100_finance_records.sql). Follow the [rollout and recovery guide](docs/database-upgrade.md) before deployment.
+2. Follow the [rollout guide](docs/database-upgrade.md). New projects need the [base schema](supabase/schema.sql), [finance records migration](supabase/migrations/20261226000100_finance_records.sql) and [Group Finance migration](supabase/migrations/20261231000100_group_finance.sql) in order. Projects already at version 2 only need the Group Finance migration.
 3. Set the Supabase project URL and **publishable key** in `site/js/config.js`.
 4. Create `.dev.vars` in the project root if missing and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the local Pages Function.
 5. In Supabase Authentication URL Configuration, set the Site URL to `https://money-manager-by-mw.pages.dev` and allow `https://money-manager-by-mw.pages.dev/**`. Keep the old URL allowed while migrating existing email links.
@@ -138,12 +141,16 @@ Open the local URL printed by Wrangler. Keep `.dev.vars` out of Git; it is ignor
 
 ## Database and account isolation
 
-The database stores separate profiles, accounts, transactions, budgets, savings goals, categories, schedules and reminder history. A compatibility view assembles the workspace for reads. Ordinary changes update only affected records, with revision checks to detect concurrent edits. Row-level security policies use the authenticated user ID to scope database operations. The Pages Function validates the user's access token before forwarding database requests, and does not use a service-role key.
+The personal database stores separate profiles, accounts, transactions, budgets, savings goals, categories, schedules and reminder history. A compatibility view assembles the workspace for reads. Ordinary changes update only affected records, with revision checks to detect concurrent edits. Row-level security policies use the authenticated user ID to scope database operations. The Pages Function validates the user's access token before forwarding database requests, and does not use a service-role key.
 
-Before relying on production data, verify the setup in Supabase and the deployed app:
+The group workspace calls the authenticated Supabase function `finance_groups`. The function checks membership and two-step authentication before returning group data. Its private tables hold only shared data and membership mappings. It returns group-specific member IDs and display names. Personal backups and resets exclude groups.
+
+The owner can issue one single-use invitation at a time. It expires after seven days. A new link replaces the previous one. A group supports 50 active members and 5,000 entries. Members can edit their expenses, and owners can manage any expense. Only recipients can record or undo receipts. Group members must settle before leaving or being removed. Records involving former members stay visible to the group and are protected from changes. Archived groups are read-only until reopened.
+
+Verify the setup in Supabase and the deployed app before relying on production data.
 
 1. Create two test accounts and add different sample records to each.
-2. Confirm each account can only read and change its own records.
+2. Confirm each account can only read and change its own personal records. Invite the second user to a trip, split an expense and confirm that other groups and personal transactions stay private.
 3. Check email confirmation, password reset, and sign-out behavior.
 4. Export a backup and confirm you can restore it to the intended account.
 

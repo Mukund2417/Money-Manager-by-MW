@@ -6,6 +6,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
-    "pdfmake": "0.3.16"
+    "pdfmake": "0.3.16",
+    "qrcode-generator": "2.0.4"
   }
 }

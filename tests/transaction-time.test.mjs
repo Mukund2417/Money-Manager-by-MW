@@ -7,7 +7,7 @@ import fonts from 'pdfmake/build/vfs_fonts.js';
 
 pdfMake.addVirtualFileSystem(fonts);
 
-const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'reports.js', 'app.js']
+const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'reports.js', 'group-ledger.js', 'groups.js', 'app.js']
   .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 
 function app() {

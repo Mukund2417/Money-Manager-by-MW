@@ -7,7 +7,7 @@ if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base)||!apikey)throw Error('Publi
 const result=await fetch(base+'/rest/v1/rpc/finance_schema_version',{
  method:'POST',headers:{apikey,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(15000)
 });
-if(!result.ok||await result.json()!==2){
- throw Error(`The finance records migration is unavailable (HTTP ${result.status}). Deployment stopped.`);
+if(!result.ok||await result.json()!==3){
+ throw Error(`Group Finance needs Supabase schema version 3 (HTTP ${result.status}). Apply 20261231000100_group_finance.sql before deploying.`);
 }
-console.log('Supabase finance schema version 2 is live.');
+console.log('Supabase finance schema version 3 is live.');

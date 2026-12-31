@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'reports.js', 'app.js']
+const source = ['planning.js', 'ledger.js', 'dashboard.js', 'offline.js', 'security.js', 'reports.js', 'group-ledger.js', 'groups.js', 'app.js']
   .map(name => readFileSync(new URL('../site/js/' + name, import.meta.url), 'utf8')).join('\n');
 const redirect = 'https://money.example.test/';
 
@@ -442,4 +442,38 @@ test('a failed factor check blocks both password reset and financial data',async
   assert.equal(get('#shell').classList.contains('hidden'),true);
   assert.equal(get('#recoveryDialog').open,false);
  }
+});
+
+test('switching workspaces preserves personal records and ignores group data after sign-out',async()=>{
+ const {run,get}=app();
+ run(`user={id:'demo'};state.profile.opening=100;const writes=[];
+  localStorage.setItem=(key,value)=>writes.push([key,value]);
+  let finishRequest;
+  db.rpc=()=>({abortSignal:()=>new Promise(resolve=>{finishRequest=resolve})});
+  navigate('groups')`);
+ assert.equal(run('view'),'groups');
+ assert.equal(run('writes.at(-1)[1]'),'groups');
+ assert.equal(get('#periodNav').classList.contains('hidden'),true);
+ assert.match(get('#content').innerHTML,/Loading groups/);
+ run("navigate('home');finishRequest({data:[{title:'Private trip'}]})");
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(run('view'),'home');
+ assert.equal(run('writes.at(-1)[1]'),'personal');
+ assert.equal(run('stats().balance'),100);
+ assert.doesNotMatch(get('#content').innerHTML,/Private trip/);
+ run("navigate('groups');authEpoch++;clearWorkspaceUI();user=null;finishRequest({data:[{title:'Private trip'}]})");
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.doesNotMatch(get('#content').innerHTML,/Private trip/);
+ assert.equal(get('#groupFields').textContent,'');
+});
+
+test('group cards escape titles and keep hidden amounts out of the HTML',async()=>{
+ const {run,get}=app();
+ await run(`user={id:'demo'};view='groups';balanceHidden=true;
+  db.rpc=()=>({abortSignal:async()=>({data:[{title:'<test>',kind:'trip',count:2,total:567800,balance:34000,id:'test'}]})});
+  groupWorkspace.load()`);
+ assert.match(get('#content').innerHTML,/&lt;test&gt;/);
+ assert.doesNotMatch(get('#content').innerHTML,/<test>|5,678|340|To receive/);
+ run('balanceHidden=false;render()');
+ assert.match(get('#content').innerHTML,/5,678/);
 });

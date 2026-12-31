@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const cfg=window.FINFLOW_CONFIG||{}, cloud=Boolean(cfg.supabaseUrl&&cfg.supabaseKey);
 const categories=['Food & beverages','Cigarettes','Travel & petrol','Groceries','College & education','Rent & electricity','Shopping','Electronics','Entertainment','Subscriptions','Healthcare','Other'];
 const methods=['UPI','Cash','Card','Bank transfer'];
-const titles={home:'Home',transactions:'Transactions',settings:'Settings'};
+const titles={home:'Home',transactions:'Transactions',settings:'Settings',groups:'Groups & trips'};
 const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:0});
 const paise=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=n=>balanceHidden?'••••':Number.isInteger(round(n))?rupees.format(Math.round(n)):paise.format(n);
@@ -96,7 +96,7 @@ function setAuthMode(mode,email=''){
  form.elements.fullName.disabled=!signingUp;
  form.elements.fullName.required=signingUp;
  $('#authTitle').textContent=signingUp?'Create your account':'Welcome back';
- $('#authSubtitle').textContent=signingUp?'Start tracking your spending in a private workspace.':'Sign in to your private finance workspace.';
+ $('#authSubtitle').textContent=signingUp?'Track personal spending and split group expenses.':'Sign in for personal finance, groups and trips.';
  $('#authSubmit').textContent=signingUp?'Create account':'Sign in';
  $('#passwordCriteria').classList.toggle('hidden',!signingUp);
  $('#confirmPasswordLabel').classList.toggle('hidden',!signingUp);
@@ -304,10 +304,17 @@ function syncSidebar(){
  }
 }
 function navigate(v,section='overview'){
+ if((v==='groups')!==(view==='groups')){
+  groupWorkspace.reset();
+  groupWorkspace.remember(v==='groups');
+  $('#sidebarSearch').value='';
+  $('#sidebarNoResults').classList.add('hidden');
+  $$('#appSidebar button').forEach(b=>b.classList.remove('hidden'));
+ }
  if(v==='transactions'&&view!=='transactions')historyPage=1;
  view=v;
  if(v==='home')homeSection=section;
- render();
+ if(v==='groups')groupWorkspace.load();else render();
  window.scrollTo?.({top:0,behavior:'instant'});
 }
 $('#sidebarToggle').onclick=()=>setSidebarOpen(true);
@@ -358,7 +365,7 @@ $('#avatarEditorClose').onclick=closeAvatarEditor;$('#avatarCancel').onclick=clo
 $('#avatarRotateLeft').onclick=()=>{avatarRotation=(avatarRotation+270)%360;drawAvatarCrop();};$('#avatarRotateRight').onclick=()=>{avatarRotation=(avatarRotation+90)%360;drawAvatarCrop();};$('#avatarZoom').oninput=e=>{avatarZoom=Number(e.target.value);drawAvatarCrop();};
 $('#avatarCropCanvas').onpointerdown=e=>{avatarDrag={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);};$('#avatarCropCanvas').onpointermove=e=>{if(!avatarDrag)return;const rect=e.currentTarget.getBoundingClientRect(),factor=e.currentTarget.width/rect.width;avatarOffsetX+=(e.clientX-avatarDrag.x)*factor;avatarOffsetY+=(e.clientY-avatarDrag.y)*factor;avatarDrag={x:e.clientX,y:e.clientY};drawAvatarCrop();};$('#avatarCropCanvas').onpointerup=()=>{avatarDrag=null;};$('#avatarCropCanvas').onpointercancel=()=>{avatarDrag=null;};
 $('#avatarSave').onclick=async()=>{if(!avatarBitmap)return;const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;canvas.getContext('2d').drawImage($('#avatarCropCanvas'),0,0,256,256);const avatar=canvas.toDataURL('image/jpeg',.84);if(avatar.length>350000){$('#avatarError').textContent='This picture could not be resized small enough.';return;}if(await commit(n=>{n.profile.avatar=avatar;},'Profile picture updated'))closeAvatarEditor();};
-$('#sidebarSearch').oninput=e=>{const query=e.target.value.trim().toLowerCase();let count=0;$$('#appSidebar button:not(#closeSidebar)').forEach(b=>{const match=b.textContent.toLowerCase().includes(query);b.classList.toggle('hidden',!match);if(match)count++;});$('#sidebarNoResults').classList.toggle('hidden',count>0);};
+$('#sidebarSearch').oninput=e=>{const query=e.target.value.trim().toLowerCase();let count=0;$$('#nav button,.sidebar-bottom button').forEach(b=>{const match=b.textContent.toLowerCase().includes(query);b.classList.toggle('hidden',!match);if(match)count++;});$('#sidebarNoResults').classList.toggle('hidden',count>0);};
 $('#appSidebar').addEventListener('click',e=>{if(e.target.closest('[data-action="sign-out"]'))signOut();});
 const metric=(label,val,caption,cls='')=>`<div class="card ${cls}"><div class="muted">${label}</div><div class="metric">${val}</div><small class="muted">${caption}</small></div>`;
 function progress(value,max,label='Progress'){let pc=max?value/max*100:value>0?101:0;return `<div class="bar ${pc>100?'over':''}" role="progressbar" aria-label="${esc(label)}" aria-valuenow="${Math.min(100,Math.round(pc))}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.min(100,Math.max(0,pc))}%"></span></div>`;}
@@ -398,7 +405,7 @@ function settings(){
  const p=state.profile,sections=[['profile','Profile','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-3.4 3.1-5.3 7-5.3s6.5 1.9 7 5.3"/></svg>'],['theme','Theme','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 0 0 0 17"/></svg>'],['privacy','Data & Privacy','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.8 7.8-7 10-4.2-2.2-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>']],settingsNav=`<aside class="settings-nav"><button type="button" class="settings-home" data-action="nav-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>Back to Home</span></button><span class="sidebar-caption">SETTINGS</span><nav aria-label="Settings">${sections.map(([id,label,icon])=>`<button type="button" data-action="settings-section" data-section="${id}" class="${settingsTab===id?'active':''}">${icon}<span>${label}</span></button>`).join('')}</nav></aside>`;
  let panel;
  if(settingsTab==='theme')panel=`<section class="card settings-panel">${heading('Theme','Choose how Money Manager by MW looks on this device.')}<div class="theme-choices" role="group" aria-label="Color theme"><button type="button" data-action="theme-choice" data-theme="light" aria-pressed="${document.documentElement.dataset.theme==='light'}" class="theme-choice ${document.documentElement.dataset.theme==='light'?'selected':''}"><span aria-hidden="true">☼</span><strong>Light</strong><small>White and pale sage</small></button><button type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${document.documentElement.dataset.theme==='dark'}" class="theme-choice ${document.documentElement.dataset.theme==='dark'?'selected':''}"><span aria-hidden="true">◐</span><strong>Dark</strong><small>Deep green glass</small></button></div></section>`;
- else if(settingsTab==='privacy')panel=`<section class="card stack settings-panel">${heading('Data & privacy')}<p><strong>Private account</strong> · ${esc(user?.email||'Signed in')}</p><p>${cloud?'Your records are stored in your authenticated Supabase workspace.':'Your records stay in this browser’s local storage. This is not an authenticated or encrypted vault.'}</p><nav class="support-links" aria-label="Information"><a href="/guide.html#privacy" target="_blank" rel="noopener">Privacy Policy</a><a href="/guide.html#terms" target="_blank" rel="noopener">Terms of Service</a><a href="/guide.html#help" target="_blank" rel="noopener">Help</a></nav><button data-action="sign-out">Sign out</button>${protectionPanel()}<button data-action="backup">Download JSON backup</button><button data-action="import">Import JSON backup</button><button data-action="csv">Export all transactions CSV</button><p>Import replaces your current workspace. Keep backups private because they contain financial data.</p><button class="negative" data-action="reset">Clear workspace</button></section>`;
+ else if(settingsTab==='privacy')panel=`<section class="card stack settings-panel">${heading('Data & privacy')}<p><strong>Private account</strong> · ${esc(user?.email||'Signed in')}</p><p>${cloud?'Your records are stored in your authenticated Supabase workspace.':'Your records stay in this browser’s local storage. This is not an authenticated or encrypted vault.'}</p><nav class="support-links" aria-label="Information"><a href="/guide.html#privacy" target="_blank" rel="noopener">Privacy Policy</a><a href="/guide.html#terms" target="_blank" rel="noopener">Terms of Service</a><a href="/guide.html#help" target="_blank" rel="noopener">Help</a></nav><button data-action="sign-out">Sign out</button>${protectionPanel()}<button data-action="backup">Download JSON backup</button><button data-action="import">Import JSON backup</button><button data-action="csv">Export all transactions CSV</button><p>Import replaces your personal workspace. Backups and resets exclude shared groups. Keep backups private because they contain financial data.</p><button class="negative" data-action="reset">Clear personal workspace</button></section>`;
  else if(balanceHidden)panel=maskedForm();
  else panel=`<section class="card settings-panel">${heading('Financial profile','Expenses before the opening date count toward spending only. Only transactions from the opening date onward change your balance.')}<form id="profileForm" class="stack"><div class="profile-photo-row"><div id="profileAvatarPreview" class="profile-photo">${p.avatar?`<img src="${esc(p.avatar)}" alt="Profile picture">`:esc((p.name||user?.email||'MW').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div><div class="profile-photo-controls"><strong>Profile picture</strong><small class="muted">JPEG, PNG, or WebP · crop, zoom, and rotate before saving</small><input id="profilePicture" class="hidden" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" data-action="choose-avatar">Choose picture</button>${p.avatar?'<button type="button" data-action="remove-avatar" class="iconbtn negative">Remove picture</button>':''}</div></div><label>Name<input name="name" maxlength="120" value="${esc(p.name)}"></label><div class="formgrid"><label>Opening bank balance<input name="opening" type="number" step="0.01" required value="${p.opening}"></label><label>Opening cash<input name="cash" type="number" min="0" step="0.01" required value="${p.cash}"></label><label class="wide">Opening date<input name="openingDate" type="date" max="${today()}" required value="${p.openingDate}"></label>${[['monthlyIncome','Monthly income plan'],['fixed','Fixed expenses plan'],['dailyBudget','Daily cap (₹, 0 = none)'],['savingsTarget','Monthly savings reserve']].map(([k,l])=>`<label>${l}<input name="${k}" type="number" min="0" step="0.01" required value="${p[k]}"></label>`).join('')}</div><p class="muted">Daily allowance recalculates from your current balance after the monthly savings reserve, then adjusts the remaining daily amount after spending. The optional daily cap limits the calculated amount.</p><div id="profileDraftNote" class="lineitem" hidden><small>Unsaved changes in this tab</small><button type="button" class="text-button" data-action="discard-profile">Discard changes</button></div><button type="submit" class="primary">Save profile</button></form></section>`;
  return `<div class="settings-layout">${settingsNav}<div class="settings-content">${panel}</div></div>`;
@@ -458,11 +465,11 @@ function render(){
  const insights=view==='home'&&homeSection!=='overview';
  const tabs=insights?`<div class="home-tabs" role="group" aria-label="Insights">${
   ['reports','budgets','goals','planner'].map(key=>`<button type="button" data-action="home-section-${key}" aria-pressed="${homeSection===key}">${sectionTitles[key]}</button>`).join('')}</div>`:'';
- const page=view==='home'?pages[homeSection](s):({transactions,settings})[view](s);
+ const page=view==='home'?pages[homeSection](s):({transactions,settings,groups:groupWorkspace.html})[view](s);
  clearReportExport();
  $('#content').innerHTML=tabs+page;
- syncSidebar();syncSidebarProfile();
- $('#periodNav').classList.toggle('hidden',view==='settings'||(view==='transactions'&&filters.scope!=='month')||(insights&&(homeSection==='planner'||homeSection==='goals'||(homeSection==='reports'&&reportMode==='year'))));
+ groupWorkspace.shell();syncSidebar();syncSidebarProfile();
+ $('#periodNav').classList.toggle('hidden',view==='groups'||view==='settings'||(view==='transactions'&&filters.scope!=='month')||(insights&&(homeSection==='planner'||homeSection==='goals'||(homeSection==='reports'&&reportMode==='year'))));
  $('#quickAdd').classList.toggle('hidden',view!=='home'||insights);
  if(view==='home'&&!insights)startBudgetForm();
  setNotice(notice);
@@ -705,7 +712,7 @@ $('#content').onclick=async e=>{
  if(a==='remove-avatar'&&await confirmAction('Remove profile picture?','Your initials will appear instead.','Remove')){
   await commit(n=>{n.profile.avatar='';},'Profile picture removed');
  }
- if(a==='reset'&&await confirmAction('Clear this workspace?','This clears your records, schedules and profile. Saved versions and unsynced offline entries remain. Download a backup first.','Clear everything')){
+ if(a==='reset'&&await confirmAction('Clear your personal workspace?','This clears personal records, schedules and profile. Shared groups, saved versions and unsynced offline entries remain. Download a backup first.','Clear personal records')){
   if(await commit(n=>{
    for(const key of Object.keys(n))delete n[key];
    Object.assign(n,blank());
@@ -737,7 +744,7 @@ $('#importFile').onchange=async e=>{
   if(f.size>10e6)throw Error('Backup too large');
   const imported=validate(JSON.parse(await f.text()));
   if(epoch!==authEpoch)return;
-  if(!await confirmAction('Replace your workspace?',`Import ${imported.transactions.length} transactions and replace the current records, budgets, savings goals and profile.`,'Replace records'))return;
+  if(!await confirmAction('Replace your personal workspace?',`Import ${imported.transactions.length} transactions and replace the current records, budgets, savings goals and profile.`,'Replace records'))return;
   if(epoch===authEpoch)await replaceFromBackup(imported,'Backup imported');
  }catch(err){if(epoch===authEpoch)toast(err.message);}
 };
@@ -831,6 +838,7 @@ $('#passwordField').oninput=e=>{if(authMode==='signup')updateStrength(e.target.v
 $('#forgot').onclick=()=>authAction('reset');
 $('#content').addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;if(a.startsWith('home-section-')){homeSection=a.slice('home-section-'.length);render();}else if(a==='report-month'){reportMode='month';render();}else if(a==='report-year'){reportMode='year';reportYear=Number(month.slice(0,4));render();}else if(a==='year-prev'||a==='year-next'){reportYear=Math.max(2000,Math.min(2100,reportYear+(a==='year-prev'?-1:1)));render();}else if(a==='view-month'){historyPage=1;filters=defaultFilters();month=b.dataset.month;reportYear=Number(month.slice(0,4));reportMode='month';$('#month').value=month;navigate('transactions');}});
 function clearWorkspaceUI(){
+ groupWorkspace.reset();
  clearReportExport();
  endProtection?.(false);securityPending=false;
  profileDraft=null;
@@ -872,7 +880,7 @@ async function openWorkspace(epoch){
   if(!await ensureSecondFactor(epoch)||epoch!==authEpoch)return;
   await loadCloud();
   if(epoch!==authEpoch)return;
-  notice='';showApp();
+  notice='';showApp();groupWorkspace.restore();
   await resumeTasks();
  }catch(error){
   if(epoch!==authEpoch)return;
@@ -947,7 +955,8 @@ async function sessionChanged(session,event){
  await openWorkspace(epoch);
 }
 function safePublicKey(value){if(typeof value!=='string'||!value)return false;if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(value))return true;if(value.startsWith('sb_secret_'))return false;const parts=value.split('.');if(parts.length!==3)return false;try{const encoded=parts[1].replace(/-/g,'+').replace(/_/g,'/'),payload=JSON.parse(atob(encoded+'='.repeat((4-encoded.length%4)%4)));return payload.role==='anon';}catch{return false;}}
-async function init(){if(!cloud){showSetup('Sign-in is required to use Money Manager by MW. Configure the Supabase project URL and publishable key to enable accounts. Existing browser data has not been deleted; it stays hidden while the site is locked.');return;}
+groupWorkspace.bind();
+async function init(){groupWorkspace.captureInvite();if(!cloud){showSetup('Sign-in is required to use Money Manager by MW. Configure the Supabase project URL and publishable key to enable accounts. Existing browser data has not been deleted; it stays hidden while the site is locked.');return;}
  const redirect=new URL(location.href);
  const authHash=new URLSearchParams(redirect.hash.slice(1));
  authRedirectFailed=redirect.searchParams.has('error')||authHash.has('error');

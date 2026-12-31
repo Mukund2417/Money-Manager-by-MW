@@ -1,6 +1,17 @@
-# Finance records rollout
+# Database rollout
 
-## Before publishing
+## Adding Group Finance to version 2
+
+Check the project in Supabase SQL Editor with `select public.finance_schema_version();`. If this returns 2, use the steps here. If it returns 3, skip the migration and verify the deployment check. For an empty database or the original workspace table, complete the personal records upgrade below first.
+
+1. Confirm a current backup is available. Run [the entire Group Finance migration](../supabase/migrations/20261231000100_group_finance.sql) once in SQL Editor. It creates three private tables, a balance helper and the authenticated group function. It does not modify personal records.
+2. Verify that `select public.finance_schema_version();` returns 3. Run `node scripts/check-database.mjs` to verify the project API sees the update. The deployment job requires this version.
+3. On a preview, use two accounts to test invitation review, a split expense, a partial payment, and **Copy my share**. Confirm an unrelated account cannot see the trip, and test that the invite cannot be reused.
+4. Publish the client only after the checks pass. To roll back the UI, restore the previous Pages deployment and leave the new tables in place. Personal backups exclude group entries. Keep database backups for shared records.
+
+## Personal records upgrade to version 2
+
+### Original workspace migration
 
 The starting point is the original `public.finance_workspaces` table from [schema.sql](../supabase/schema.sql). Run that file only when initializing an empty database. Keep the previous Pages deployment available. Never publish the new client before the migration passes verification.
 
@@ -32,10 +43,10 @@ or ('{"recurring":[],"notifications":[],"categories":[]}'::jsonb || old.data)
    is distinct from current_view.data;
 ```
 
-5. Run `node scripts/check-database.mjs`. This checks only a public version number through the same API used by the app. The deployment job also checks it before contacting Cloudflare. Verify authenticated access with separate test accounts and confirm optional [authenticator enrollment and verification](https://supabase.com/docs/guides/auth/auth-mfa/totp) are enabled before offering the feature.
+5. Continue with the Group Finance migration above before the deployment check. Verify authenticated access with separate test accounts and confirm optional [authenticator enrollment and verification](https://supabase.com/docs/guides/auth/auth-mfa/totp) are enabled before offering the feature.
 6. Publish the verified commit on `main`. Check the deployment job, the homepage and an anonymous `/api/workspace` request (expected HTTP 401). Use sample records to test creating and editing, concurrent saves, two-step sign-in, device sign-out, backup restore and offline synchronization.
 
-## Storage and recovery
+## Personal storage and recovery
 
 - The workspace view supports older clients. New record saves call `finance_apply` with the expected revision. Changes to a profile and full imports replace the workspace atomically.
 - The first changed-record save after 24 hours without a snapshot takes a copy of the previous revision. Every full replacement also saves a copy. Up to seven revisions per user are retained. No background job runs when there are no saves.
